@@ -1,0 +1,102 @@
+package com._596.community.controller;
+
+import com._596.community.dto.AccessTokenDTO;
+import com._596.community.dto.GithubUser;
+import com._596.community.provider.GithubProvider;
+import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.serializer.SerializerFeature;
+import jakarta.servlet.http.HttpSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.web.util.WebUtils;
+
+import java.io.IOException;
+import java.util.UUID;
+
+@Controller
+public class AuthorizeController {
+    private static final Logger log = LoggerFactory.getLogger(AuthorizeController.class);
+    private static final String OAUTH_STATE = "githubOAuthState";
+
+    private final GithubProvider githubProvider;
+    private final String clientId;
+    private final String clientSecret;
+    private final String redirectUri;
+
+    public AuthorizeController(GithubProvider githubProvider,
+                               @Value("${github.client.id}") String clientId,
+                               @Value("${github.client.secret}") String clientSecret,
+                               @Value("${github.redirect.uri}") String redirectUri) {
+        this.githubProvider = githubProvider;
+        this.clientId = clientId;
+        this.clientSecret = clientSecret;
+        this.redirectUri = redirectUri;
+    }
+
+    @GetMapping("/login/github")
+    public String login(HttpSession session) {
+        String state = UUID.randomUUID().toString();
+        synchronized (WebUtils.getSessionMutex(session)) {
+            session.setAttribute(OAUTH_STATE, state);
+        }
+        String authorizationUrl = UriComponentsBuilder
+                .fromUriString("https://github.com/login/oauth/authorize")
+                .queryParam("client_id", clientId)
+                .queryParam("redirect_uri", redirectUri)
+                .queryParam("scope", "user")
+                .queryParam("state", state)
+                .build()
+                .encode()
+                .toUriString();
+        return "redirect:" + authorizationUrl;
+    }
+
+    @GetMapping("/callback")
+    public String callback(@RequestParam(name = "code", required = false) String code,
+                           @RequestParam(name = "state", required = false) String state,
+                           HttpSession session, RedirectAttributes redirectAttributes) {
+        if (!consumeOAuthState(session, state)) {
+            log.warn("GitHub OAuth callback has a missing, mismatched, or already used state");
+            redirectAttributes.addFlashAttribute("loginError", "登录请求已失效，请重新点击登录。");
+            return "redirect:/";
+        }
+
+        if (code == null || code.isBlank()) {
+            redirectAttributes.addFlashAttribute("loginError", "GitHub 未返回授权码，请重新登录。");
+            return "redirect:/";
+        }
+
+        AccessTokenDTO accessTokenDTO = new AccessTokenDTO();
+        accessTokenDTO.setClient_id(clientId);
+        accessTokenDTO.setClient_secret(clientSecret);
+        accessTokenDTO.setCode(code);
+        accessTokenDTO.setRedirect_uri(redirectUri);
+
+        try {
+            String accessToken = githubProvider.getAccessToken(accessTokenDTO);
+            GithubUser user = githubProvider.getUser(accessToken);
+            log.info("GitHub user: {}", JSON.toJSONString(user, SerializerFeature.WriteMapNullValue));
+        } catch (IOException ex) {
+            log.warn("GitHub OAuth callback failed ({}): {}", ex.getClass().getSimpleName(), ex.getMessage());
+            redirectAttributes.addFlashAttribute("loginError", "GitHub 登录失败，请重试。");
+        }
+        return "redirect:/";
+    }
+
+    private boolean consumeOAuthState(HttpSession session, String state) {
+        synchronized (WebUtils.getSessionMutex(session)) {
+            if (state == null || !state.equals(session.getAttribute(OAUTH_STATE))) {
+                return false;
+            }
+
+            session.removeAttribute(OAUTH_STATE);
+            return true;
+        }
+    }
+}
