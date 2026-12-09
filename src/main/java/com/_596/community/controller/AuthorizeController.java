@@ -5,9 +5,11 @@ import com._596.community.dto.GithubUser;
 import com._596.community.provider.GithubProvider;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.serializer.SerializerFeature;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,20 +26,17 @@ public class AuthorizeController {
     private static final Logger log = LoggerFactory.getLogger(AuthorizeController.class);
     private static final String OAUTH_STATE = "githubOAuthState";
 
-    private final GithubProvider githubProvider;
-    private final String clientId;
-    private final String clientSecret;
-    private final String redirectUri;
+    @Autowired
+    private GithubProvider githubProvider;
 
-    public AuthorizeController(GithubProvider githubProvider,
-                               @Value("${github.client.id}") String clientId,
-                               @Value("${github.client.secret}") String clientSecret,
-                               @Value("${github.redirect.uri}") String redirectUri) {
-        this.githubProvider = githubProvider;
-        this.clientId = clientId;
-        this.clientSecret = clientSecret;
-        this.redirectUri = redirectUri;
-    }
+    @Value("${github.client.id}")
+    private String clientId;
+
+    @Value("${github.client.secret}")
+    private String clientSecret;
+
+    @Value("${github.redirect.uri}")
+    private String redirectUri;
 
     @GetMapping("/login/github")
     public String login(HttpSession session) {
@@ -60,8 +59,9 @@ public class AuthorizeController {
     @GetMapping("/callback")
     public String callback(@RequestParam(name = "code", required = false) String code,
                            @RequestParam(name = "state", required = false) String state,
-                           HttpSession session, RedirectAttributes redirectAttributes) {
-        if (!consumeOAuthState(session, state)) {
+                           HttpServletRequest request, RedirectAttributes redirectAttributes) {
+        HttpSession session = request.getSession(false);
+        if (session == null || !consumeOAuthState(session, state)) {
             log.warn("GitHub OAuth callback has a missing, mismatched, or already used state");
             redirectAttributes.addFlashAttribute("loginError", "登录请求已失效，请重新点击登录。");
             return "redirect:/";
@@ -81,6 +81,8 @@ public class AuthorizeController {
         try {
             String accessToken = githubProvider.getAccessToken(accessTokenDTO);
             GithubUser user = githubProvider.getUser(accessToken);
+            request.changeSessionId();
+            session.setAttribute("user", user);
             log.info("GitHub user: {}", JSON.toJSONString(user, SerializerFeature.WriteMapNullValue));
         } catch (IOException ex) {
             log.warn("GitHub OAuth callback failed ({}): {}", ex.getClass().getSimpleName(), ex.getMessage());
