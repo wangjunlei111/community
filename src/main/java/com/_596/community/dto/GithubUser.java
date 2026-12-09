@@ -1,6 +1,10 @@
 package com._596.community.dto;
 
-public class GithubUser {
+import java.io.Serializable;
+
+public class GithubUser implements Serializable {
+    private static final long serialVersionUID = 1L;
+
     private String name;
     private String login;
     private Long id;

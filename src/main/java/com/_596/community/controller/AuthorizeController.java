@@ -2,6 +2,8 @@ package com._596.community.controller;
 
 import com._596.community.dto.AccessTokenDTO;
 import com._596.community.dto.GithubUser;
+import com._596.community.mapper.UserMapper;
+import com._596.community.model.User;
 import com._596.community.provider.GithubProvider;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.serializer.SerializerFeature;
@@ -11,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -28,6 +31,9 @@ public class AuthorizeController {
 
     @Autowired
     private GithubProvider githubProvider;
+
+    @Autowired
+    private UserMapper userMapper;
 
     @Value("${github.client.id}")
     private String clientId;
@@ -81,14 +87,29 @@ public class AuthorizeController {
         try {
             String accessToken = githubProvider.getAccessToken(accessTokenDTO);
             GithubUser user = githubProvider.getUser(accessToken);
+            saveUserOnLogin(user);
             request.changeSessionId();
             session.setAttribute("user", user);
             log.info("GitHub user: {}", JSON.toJSONString(user, SerializerFeature.WriteMapNullValue));
+        } catch (DataAccessException ex) {
+            log.warn("Could not save GitHub user ({}).", ex.getClass().getSimpleName());
+            redirectAttributes.addFlashAttribute("loginError", "用户信息保存失败，请重试。");
         } catch (IOException ex) {
             log.warn("GitHub OAuth callback failed ({}): {}", ex.getClass().getSimpleName(), ex.getMessage());
             redirectAttributes.addFlashAttribute("loginError", "GitHub 登录失败，请重试。");
         }
         return "redirect:/";
+    }
+
+    private synchronized void saveUserOnLogin(GithubUser githubUser) {
+        long now = System.currentTimeMillis();
+        User user = new User();
+        user.setAccountId(githubUser.getId().toString());
+        user.setName(githubUser.getDisplayName());
+        user.setToken(UUID.randomUUID().toString());
+        user.setGmtCreate(now);
+        user.setGmtModified(Math.toIntExact(now / 1000));
+        userMapper.saveOnLogin(user);
     }
 
     private boolean consumeOAuthState(HttpSession session, String state) {
