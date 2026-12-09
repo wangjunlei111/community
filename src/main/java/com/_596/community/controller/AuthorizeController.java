@@ -106,6 +106,7 @@ public class AuthorizeController {
         User user = new User();
         user.setAccountId(githubUser.getId().toString());
         user.setName(githubUser.getDisplayName());
+        user.setBio(githubUser.getBio());
         user.setToken(UUID.randomUUID().toString());
         user.setGmtCreate(now);
         user.setGmtModified(Math.toIntExact(now / 1000));

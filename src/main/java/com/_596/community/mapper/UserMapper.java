@@ -13,8 +13,8 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 public interface UserMapper {
     @Insert("""
-            INSERT INTO "user" (ACCOUNT_ID, NAME, TOKEN, GMT_CREATE, GMT_MODIFIED)
-            VALUES (#{accountId}, #{name}, #{token}, #{gmtCreate}, #{gmtModified})
+            INSERT INTO "user" (ACCOUNT_ID, NAME, BIO, TOKEN, GMT_CREATE, GMT_MODIFIED)
+            VALUES (#{accountId}, #{name}, #{bio}, #{token}, #{gmtCreate}, #{gmtModified})
             """)
     @Options(useGeneratedKeys = true, keyProperty = "id", keyColumn = "ID")
     int insert(User user);
@@ -23,20 +23,20 @@ public interface UserMapper {
             MERGE INTO "user" AS existing
             USING (VALUES (
                 CAST(#{accountId} AS VARCHAR), LEFT(CAST(#{name} AS VARCHAR), 50),
-                CAST(#{token} AS CHAR(36)), CAST(#{gmtCreate} AS BIGINT), CAST(#{gmtModified} AS INTEGER)
-            )) AS incoming (ACCOUNT_ID, NAME, TOKEN, GMT_CREATE, GMT_MODIFIED)
+                CAST(#{bio} AS VARCHAR), CAST(#{token} AS CHAR(36)), CAST(#{gmtCreate} AS BIGINT), CAST(#{gmtModified} AS INTEGER)
+            )) AS incoming (ACCOUNT_ID, NAME, BIO, TOKEN, GMT_CREATE, GMT_MODIFIED)
             ON existing.ACCOUNT_ID = incoming.ACCOUNT_ID
             WHEN MATCHED THEN
-                UPDATE SET NAME = incoming.NAME, GMT_MODIFIED = incoming.GMT_MODIFIED
+                UPDATE SET NAME = incoming.NAME, BIO = incoming.BIO, GMT_MODIFIED = incoming.GMT_MODIFIED
             WHEN NOT MATCHED THEN
-                INSERT (ACCOUNT_ID, NAME, TOKEN, GMT_CREATE, GMT_MODIFIED)
-                VALUES (incoming.ACCOUNT_ID, incoming.NAME, incoming.TOKEN, incoming.GMT_CREATE, incoming.GMT_MODIFIED)
+                INSERT (ACCOUNT_ID, NAME, BIO, TOKEN, GMT_CREATE, GMT_MODIFIED)
+                VALUES (incoming.ACCOUNT_ID, incoming.NAME, incoming.BIO, incoming.TOKEN, incoming.GMT_CREATE, incoming.GMT_MODIFIED)
             """)
     int saveOnLogin(User user);
 
 
     @Select("""
-            SELECT ID, ACCOUNT_ID, NAME, TOKEN, GMT_CREATE, GMT_MODIFIED
+            SELECT ID, ACCOUNT_ID, NAME, BIO, TOKEN, GMT_CREATE, GMT_MODIFIED
             FROM "user"
             WHERE ID = #{id}
             """)
@@ -44,6 +44,7 @@ public interface UserMapper {
             @Result(column = "ID", property = "id", id = true),
             @Result(column = "ACCOUNT_ID", property = "accountId"),
             @Result(column = "NAME", property = "name"),
+            @Result(column = "BIO", property = "bio"),
             @Result(column = "TOKEN", property = "token"),
             @Result(column = "GMT_CREATE", property = "gmtCreate"),
             @Result(column = "GMT_MODIFIED", property = "gmtModified")
