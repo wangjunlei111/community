@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>发布问题 - 596社区</title>
+    <link rel="stylesheet" href="/css/bootstrap.min.css">
+    <style>
+        body {
+            margin: 0;
+            background: #f5f7fb;
+            color: #17233a;
+            font-family: system-ui, "Microsoft YaHei", sans-serif;
+        }
+
+        .publish-header {
+            background: #fff;
+            border-bottom: 1px solid #e1e7f0;
+        }
+
+        .publish-header .container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            width: 100%;
+            max-width: 792px;
+            min-height: 60px;
+            padding: 12px 20px;
+        }
+
+        .publish-brand {
+            color: #17233a;
+            font-size: 18px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .publish-user {
+            min-width: 0;
+            color: #4c5c75;
+            overflow-wrap: anywhere;
+            text-align: right;
+        }
+
+        .publish-main.container {
+            width: 100%;
+            max-width: 792px;
+            margin: 48px auto;
+            padding: 0 20px;
+        }
+
+        .publish-card {
+            overflow: hidden;
+            padding: 36px 40px;
+            background: #fff;
+            border: 1px solid #e1e7f0;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(31, 54, 95, .07);
+        }
+
+        .publish-card h1 {
+            margin: 0 0 28px;
+            font-size: 30px;
+            font-weight: 700;
+            line-height: 1.25;
+        }
+
+        .publish-card .form-group {
+            margin-bottom: 24px;
+        }
+
+        .publish-card label {
+            margin-bottom: 8px;
+            font-weight: 650;
+        }
+
+        .publish-optional {
+            margin-left: 8px;
+            color: #52627a;
+            font-size: 12px;
+            font-weight: 400;
+        }
+
+        .publish-card .form-control {
+            min-height: 44px;
+            padding: 10px 12px;
+            color: inherit;
+            background: #fbfcfe;
+            border: 1px solid #cbd5e3;
+            border-radius: 8px;
+            box-shadow: none;
+        }
+
+        .publish-card .form-control::placeholder {
+            color: #596981;
+        }
+
+        .publish-card .form-control:focus {
+            background: #fff;
+            border-color: #3c62c3;
+            outline: 2px solid #3c62c3;
+            outline-offset: 1px;
+        }
+
+        .publish-card textarea {
+            min-height: 208px;
+            line-height: 1.65;
+            resize: vertical;
+        }
+
+        .publish-card .help-block {
+            margin: 8px 0 0;
+            color: #52627a;
+            font-size: 13px;
+        }
+
+        .publish-actions {
+            display: flex;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding-top: 20px;
+            border-top: 1px solid #e1e7f0;
+        }
+
+        .publish-actions .btn {
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-weight: 600;
+        }
+
+        .publish-actions .btn-primary {
+            background: #3157bd;
+            border-color: #3157bd;
+        }
+
+        .publish-actions .btn-primary:hover,
+        .publish-actions .btn-primary:focus {
+            background: #23439a;
+            border-color: #23439a;
+        }
+
+        @media (max-width: 600px) {
+            .publish-main.container { margin: 24px auto; }
+            .publish-card { padding: 24px 20px; }
+            .publish-card h1 { font-size: 25px; }
+            .publish-actions .btn { flex: 1; }
+        }
+    </style>
+</head>
+<body>
+<header class="publish-header">
+    <div class="container">
+        <a class="publish-brand" href="/">596社区</a>
+        <span class="publish-user" th:if="${session.user != null}" th:text="${session.user.displayName}"></span>
+    </div>
+</header>
+
+<main class="container publish-main">
+    <section class="publish-card" aria-labelledby="publish-title">
+        <h1 id="publish-title">发布问题</h1>
+        <div class="alert alert-success" role="status" th:if="${message}" th:text="${message}"></div>
+        <div class="alert alert-danger" role="alert" th:if="${error}" th:text="${error}"></div>
+
+        <form action="/publish" method="post">
+            <input type="hidden" name="token" th:value="${session.publishToken}">
+            <input type="hidden" name="submissionId" th:value="${submissionId}">
+
+            <div class="form-group">
+                <label for="title">标题</label>
+                <input class="form-control" id="title" name="title" maxlength="100"
+                       placeholder="用一句话概括你遇到的问题" th:value="${title}" required>
+            </div>
+
+            <div class="form-group">
+                <label for="description">正文</label>
+                <textarea class="form-control" id="description" name="description" rows="8" maxlength="10000"
+                          aria-describedby="description-help" th:text="${description}" required></textarea>
+                <p class="help-block" id="description-help">写清楚你遇到的问题、预期结果和已经尝试的方法。</p>
+            </div>
+
+            <div class="form-group">
+                <label for="tag">标签<span class="publish-optional">选填</span></label>
+                <input class="form-control" id="tag" name="tag" maxlength="100"
+                       placeholder="例如 Spring Boot、H2" th:value="${tag}">
+            </div>
+
+            <div class="publish-actions">
+                <a class="btn btn-default" href="/">返回首页</a>
+                <button class="btn btn-primary" type="submit">发布问题</button>
+            </div>
+        </form>
+    </section>
+</main>
+</body>
+</html>
