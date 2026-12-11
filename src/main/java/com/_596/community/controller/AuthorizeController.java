@@ -9,8 +9,7 @@ import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.serializer.SerializerFeature;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
@@ -25,8 +24,8 @@ import java.io.IOException;
 import java.util.UUID;
 
 @Controller
+@Slf4j
 public class AuthorizeController {
-    private static final Logger log = LoggerFactory.getLogger(AuthorizeController.class);
     private static final String OAUTH_STATE = "githubOAuthState";
 
     @Autowired
@@ -107,6 +106,7 @@ public class AuthorizeController {
         user.setAccountId(githubUser.getId().toString());
         user.setName(githubUser.getDisplayName());
         user.setBio(githubUser.getBio());
+        user.setAvatarUrl(githubUser.getAvatarUrl());
         user.setToken(UUID.randomUUID().toString());
         user.setGmtCreate(now);
         user.setGmtModified(Math.toIntExact(now / 1000));

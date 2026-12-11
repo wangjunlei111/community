@@ -1,13 +1,15 @@
 <!DOCTYPE HTML>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <title>596社区</title>
+    <title>596游戏社区</title>
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-</head>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="css/bootstrap.min.css">
     <link rel="stylesheet" href="css/bootstrap-theme.min.css">
     <script src="https://cdn.bootcdn.net/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+    <link rel="stylesheet" href="/css/index-feed.css">
+</head>
 <body>
 <div class="alert alert-warning" role="alert" th:if="${loginError}" th:text="${loginError}"></div>
 <nav class="navbar navbar-default">
@@ -15,9 +17,9 @@
         <!-- Brand and toggle get grouped for better mobile display -->
         <div class="navbar-header">
             <button type="button" class="navbar-toggle collapsed" data-bs-toggle="collapse" data-target="#bs-example-navbar-collapse-1" aria-expanded="false">
-                <span class="sr-only">596社区</span>
+                <span class="sr-only">596游戏社区</span>
             </button>
-            <a class="navbar-brand" href="#">596社区</a>
+            <a class="navbar-brand" href="#">596游戏社区</a>
         </div>
 
         <div class="collapse navbar-collapse" id="bs-example-navbar-collapse-1">
@@ -42,5 +44,83 @@
         </div>
     </div>
 </nav>
+<main class="community-main">
+    <section class="community-hero" aria-labelledby="community-title">
+        <img class="community-hero-art" src="/images/gaming-banner.jpg" alt="" fetchpriority="high">
+        <div class="community-hero-content">
+            <h1 id="community-title">596 游戏社区</h1>
+            <p>聊游戏、分享攻略，晒出你的游戏截图。</p>
+            <a class="feed-publish" th:if="${session.user != null}" href="/publish">发布帖子</a>
+            <a class="feed-publish" th:if="${session.user == null}" href="/login/github">登录发帖</a>
+        </div>
+    </section>
+
+
+    <section class="question-feed" aria-label="帖子动态">
+        <div class="feed-heading">
+            <h2 th:text="${activeTag.isEmpty() ? '最新讨论' : activeTag + ' 的帖子'}">最新讨论</h2>
+        </div>
+
+        <nav class="feed-filters" aria-label="按标签筛选" th:if="${!#lists.isEmpty(popularTags) or !activeTag.isEmpty()}">
+            <a href="/" th:attr="aria-current=${activeTag.isEmpty() ? 'page' : null}">全部</a>
+            <a th:each="tag : ${popularTags}" th:href="@{/(tag=${tag.name})}"
+               th:text="${tag.name}" th:attr="aria-current=${tag.name == activeTag ? 'page' : null}">标签</a>
+        </nav>
+
+        <article class="feed-card" th:each="question : ${questions}">
+            <header class="feed-author">
+                <img th:if="${!#strings.isEmpty(question.avatarUrl)}" th:src="${question.avatarUrl}"
+                     class="feed-avatar" alt="" loading="lazy" referrerpolicy="no-referrer">
+                <span th:if="${#strings.isEmpty(question.avatarUrl)}"
+                      class="feed-avatar feed-avatar-placeholder" aria-hidden="true">人</span>
+                <strong th:text="${#strings.isEmpty(question.authorName) ? '社区用户' : question.authorName}">作者</strong>
+                <span class="feed-date" th:text="${question.publishedAt()}"></span>
+            </header>
+            <h3 th:text="${question.title}">帖子标题</h3>
+            <p class="feed-body" th:if="${#strings.length(question.description) le 260}"
+               th:text="${question.description}"></p>
+            <details class="feed-details" th:if="${#strings.length(question.description) gt 260}">
+                <summary th:text="${#strings.abbreviate(question.description, 260)}"></summary>
+                <p class="feed-body" th:text="${question.description}"></p>
+            </details>
+            <a class="feed-image-link" th:if="${question.hasImage}" th:href="@{/posts/{id}/image(id=${question.id})}">
+                <img class="feed-image" th:src="@{/posts/{id}/image(id=${question.id})}" alt="帖子配图" loading="lazy">
+            </a>
+            <footer class="feed-meta">
+                <a class="feed-tag" th:if="${!#strings.isEmpty(question.tag)}"
+                   th:href="@{/(tag=${question.tag})}" th:text="${question.tag}">标签</a>
+                <div class="feed-counts">
+                    <span th:text="${question.commentCount + ' 评论'}"></span>
+                    <span th:text="${question.viewCount + ' 阅读'}"></span>
+                    <span th:text="${question.followCount + ' 关注'}"></span>
+                </div>
+            </footer>
+        </article>
+
+        <div class="feed-card feed-empty" th:if="${#lists.isEmpty(questions)}">
+            <p th:text="${activeTag.isEmpty() ? '这一页还没有帖子。' : '这一页还没有该标签的帖子。'}"></p>
+            <a th:if="${currentPage == 1 and !activeTag.isEmpty()}" href="/">查看全部帖子</a>
+        </div>
+
+        <nav class="feed-pagination" aria-label="帖子分页" th:if="${currentPage gt 1 or hasNext}">
+            <a th:if="${currentPage gt 1}" th:href="@{/(tag=${activeTag},page=${currentPage - 1})}">上一页</a>
+            <a th:if="${hasNext}" th:href="@{/(tag=${activeTag},page=${currentPage + 1})}">下一页</a>
+        </nav>
+    </section>
+
+    <aside class="feed-sidebar" aria-label="热门标签">
+        <h2>热门标签</h2>
+        <p class="sidebar-empty" th:if="${#lists.isEmpty(popularTags)}">发帖时加上游戏名或主题标签，方便大家找到同类讨论。</p>
+        <ul class="sidebar-tags">
+            <li th:each="tag : ${popularTags}">
+                <a th:href="@{/(tag=${tag.name})}">
+                    <span class="sidebar-tag-icon" aria-hidden="true">#</span>
+                    <span class="sidebar-tag-name" th:text="${tag.name}">标签</span>
+                    <span class="sidebar-tag-count" th:text="${tag.questionCount + ' 篇帖子'}"></span>
+                </a>
+            </li>
+        </ul>
+    </aside>
+</main>
 </body>
 </html>
