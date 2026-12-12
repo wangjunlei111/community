@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|${question.title} - 596游戏社区|">帖子 - 596游戏社区</title>
+    <th:block th:replace="~{navigation :: assets}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/index-feed.css}">
+</head>
+<body>
+<th:block th:replace="~{navigation :: navbar}"></th:block>
+<main class="community-main">
+    <section class="question-feed" aria-label="帖子正文和评论">
+        <article th:replace="~{post-card :: card(${question})}"></article>
+        <section class="feed-card" id="comments" aria-labelledby="comments-title">
+            <h2 id="comments-title">评论</h2>
+            <form th:if="${session.user != null}" th:action="@{/posts/{id}/comments(id=${question.id})}" method="post">
+                <p class="text-danger" role="alert" th:if="${commentError}" th:text="${commentError}"></p>
+                <input type="hidden" name="token" th:value="${commentToken}">
+                <div class="form-group">
+                    <label for="comment-body">写评论</label>
+                    <textarea class="form-control" id="comment-body" name="body" rows="3"
+                              maxlength="2000" required th:text="${commentDraft}"></textarea>
+                </div>
+                <button class="btn btn-primary" type="submit">发表评论</button>
+            </form>
+            <a th:if="${session.user == null}" th:href="@{/login/github}">登录后发表评论</a>
+            <hr>
+            <p th:if="${#lists.isEmpty(comments)}">还没有评论。</p>
+            <article th:each="comment : ${comments}" th:id="|comment-${comment.id}|" class="feed-meta">
+                <div>
+                    <strong th:text="${#strings.isEmpty(comment.authorName) ? '社区用户' : comment.authorName}"></strong>
+                    <span class="feed-date" th:text="${comment.publishedAt()}"></span>
+                    <p class="feed-body" th:text="${comment.body}"></p>
+                </div>
+            </article>
+        </section>
+    </section>
+</main>
+</body>
+</html>

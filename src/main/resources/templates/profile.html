@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|${profileTitle} - 596游戏社区|">个人中心 - 596游戏社区</title>
+    <th:block th:replace="~{navigation :: assets}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/index-feed.css}">
+    <link rel="stylesheet" th:href="@{/css/profile.css}">
+</head>
+<body>
+<th:block th:replace="~{navigation :: navbar}"></th:block>
+<main class="community-main profile-layout">
+    <aside class="feed-sidebar profile-sidebar">
+        <nav class="profile-menu" aria-label="个人中心">
+            <a th:href="@{/profile/questions}" th:attr="aria-current=${section == 'questions' ? 'page' : null}">
+                <span class="glyphicon glyphicon-list-alt" aria-hidden="true"></span>
+                <span>我的帖子</span>
+                <span class="badge" th:aria-label="|${postCount} 篇帖子|" th:text="${postCount}">0</span>
+            </a>
+            <a th:href="@{/profile/replies}" th:attr="aria-current=${section == 'replies' ? 'page' : null}">
+                <span class="glyphicon glyphicon-comment" aria-hidden="true"></span>
+                <span>回复我的评论</span>
+                <span class="badge" th:aria-label="|${replyCount} 条评论|" th:text="${replyCount}">0</span>
+            </a>
+            <a th:href="@{/profile/details}" th:attr="aria-current=${section == 'details' ? 'page' : null}">
+                <span class="glyphicon glyphicon-user" aria-hidden="true"></span>
+                <span>个人资料</span>
+            </a>
+        </nav>
+    </aside>
+
+    <section class="question-feed profile-content" aria-labelledby="profile-title">
+        <div class="feed-heading">
+            <h1 id="profile-title" th:text="${profileTitle}">我的帖子</h1>
+        </div>
+
+        <th:block th:if="${section == 'questions'}">
+            <th:block th:each="question : ${posts.questions}">
+                <article th:replace="~{post-card :: card(${question})}"></article>
+            </th:block>
+            <div class="feed-card feed-empty" th:if="${#lists.isEmpty(posts.questions)}">
+                <p>你还没有发布帖子。</p>
+                <a th:href="@{/publish}">发布帖子</a>
+            </div>
+
+            <nav th:replace="~{profile-pagination :: links('/profile/questions', '我的帖子分页',
+                    ${posts.totalPosts}, ${posts.currentPage}, ${posts.totalPages}, ${posts.pageNumbers})}"></nav>
+        </th:block>
+
+        <th:block th:if="${section == 'replies'}">
+            <div class="feed-card feed-empty" th:if="${#lists.isEmpty(replies.comments)}">
+                <p>还没有其他用户评论你的帖子。</p>
+            </div>
+            <article class="feed-card" th:each="comment : ${replies.comments}">
+                <div class="feed-author">
+                    <strong th:text="${#strings.isEmpty(comment.authorName) ? '社区用户' : comment.authorName}"></strong>
+                    <span class="feed-date" th:text="${comment.publishedAt()}"></span>
+                </div>
+                <h3><a th:href="@{/posts/{id}(id=${comment.postId})} + |#comment-${comment.id}|"
+                       th:text="${comment.postTitle}">帖子标题</a></h3>
+                <p class="feed-body" th:text="${comment.body}"></p>
+            </article>
+            <nav th:replace="~{profile-pagination :: links('/profile/replies', '回复分页',
+                    ${replies.total}, ${replies.pages.currentPage}, ${replies.pages.totalPages}, ${replies.pages.numbers})}"></nav>
+        </th:block>
+
+        <div class="feed-card profile-details" th:if="${section == 'details'}" th:with="user=${session.user}">
+            <img class="feed-avatar" th:if="${!#strings.isEmpty(user.avatarUrl)}" th:src="${user.avatarUrl}"
+                 alt="" referrerpolicy="no-referrer">
+            <span class="feed-avatar feed-avatar-placeholder" th:if="${#strings.isEmpty(user.avatarUrl)}"
+                  aria-hidden="true">人</span>
+            <dl>
+                <dt>名称</dt>
+                <dd th:text="${#strings.isEmpty(user.displayName) ? '社区用户' : user.displayName}"></dd>
+                <dt>GitHub 用户名</dt>
+                <dd th:text="${#strings.isEmpty(user.login) ? '未获取' : user.login}"></dd>
+                <dt>简介</dt>
+                <dd th:text="${#strings.isEmpty(user.bio) ? '还没有添加简介' : user.bio}"></dd>
+            </dl>
+        </div>
+    </section>
+</main>
+</body>
+</html>

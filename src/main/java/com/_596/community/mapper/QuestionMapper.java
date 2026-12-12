@@ -33,18 +33,31 @@ public interface QuestionMapper {
             FROM QUESTION q
             JOIN "user" u ON u.ID = q.CREATOR
             WHERE (#{tag,jdbcType=VARCHAR} IS NULL OR q.TAG = #{tag,jdbcType=VARCHAR})
+              AND (#{accountId,jdbcType=VARCHAR} IS NULL OR u.ACCOUNT_ID = #{accountId,jdbcType=VARCHAR})
             ORDER BY q.GMT_CREATE DESC, q.ID DESC
             OFFSET #{offset} ROWS FETCH NEXT #{limit} ROWS ONLY
             """)
-    List<QuestionFeedItem> findRecent(@Param("tag") String tag, @Param("offset") long offset,
-                                      @Param("limit") int limit);
+    List<QuestionFeedItem> findRecent(@Param("tag") String tag, @Param("accountId") String accountId,
+                                      @Param("offset") long offset, @Param("limit") int limit);
 
     @Select("""
             SELECT COUNT(*)
             FROM QUESTION q
+            JOIN "user" u ON u.ID = q.CREATOR
             WHERE (#{tag,jdbcType=VARCHAR} IS NULL OR q.TAG = #{tag,jdbcType=VARCHAR})
+              AND (#{accountId,jdbcType=VARCHAR} IS NULL OR u.ACCOUNT_ID = #{accountId,jdbcType=VARCHAR})
             """)
-    long countPosts(@Param("tag") String tag);
+    long countPosts(@Param("tag") String tag, @Param("accountId") String accountId);
+
+    @Select("""
+            SELECT q.ID, q.TITLE, q.DESCRIPTION, q.TAG, q.GMT_CREATE,
+                   q.COMMENT_COUNT, q.VIEW_COUNT, q.FOLLOW_COUNT, u.NAME, u.AVATAR_URL,
+                   q.IMAGE_TYPE IS NOT NULL AS HAS_IMAGE
+            FROM QUESTION q
+            JOIN "user" u ON u.ID = q.CREATOR
+            WHERE q.ID = #{id}
+            """)
+    QuestionFeedItem findPost(@Param("id") long id);
 
     @Select("""
             SELECT IMAGE_TYPE, IMAGE_CONTENT

@@ -31,12 +31,12 @@
             <ul class="nav navbar-nav navbar-right">
                 <li th:if="${session.user != null}"><a th:href="@{/publish}">发布</a></li>
                 <li th:if="${session.user == null}"><a th:href="@{/login/github}">登录</a></li>
-                <li class="dropdown">
-                    <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false"><span th:text="${session.user == null ? '我' : session.user.displayName}">我</span> <span class="caret"></span></a>
+                <li class="dropdown" th:if="${session.user != null}">
+                    <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false"><span th:text="${session.user.displayName}">我</span> <span class="caret"></span></a>
                     <ul class="dropdown-menu">
-                        <li><a href="#">消息中心</a></li>
-                        <li><a href="#">个人资料</a></li>
-                        <li><a href="#">退出登录</a></li>
+                        <li><a th:href="@{/profile/questions}">我的帖子</a></li>
+                        <li><a th:href="@{/profile/replies}">回复我的评论</a></li>
+                        <li><a th:href="@{/profile/details}">个人资料</a></li>
                     </ul>
                 </li>
             </ul>

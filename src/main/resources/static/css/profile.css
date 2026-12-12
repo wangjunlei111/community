@@ -1,0 +1,90 @@
+.profile-layout {
+    width: min(95%, 1200px);
+}
+
+.profile-sidebar {
+    grid-column: 2;
+    grid-row: 1;
+    padding: 8px;
+}
+
+.profile-content {
+    grid-column: 1;
+    grid-row: 1;
+}
+
+.profile-content h1 {
+    margin: 0;
+    font-size: clamp(23px, 3vw, 28px);
+    font-weight: 700;
+}
+
+.profile-menu {
+    display: grid;
+    gap: 4px;
+}
+
+.profile-menu a {
+    display: flex;
+    min-height: 42px;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 7px;
+    color: #263756;
+    font-weight: 600;
+}
+
+.profile-menu a:hover,
+.profile-menu a:focus-visible {
+    background: #edf2fb;
+    text-decoration: none;
+}
+
+.profile-menu a[aria-current="page"] {
+    background: #3157bd;
+    color: #fff;
+}
+
+.profile-menu .badge {
+    margin-left: auto;
+    background: #eaf0ff;
+    color: #284566;
+}
+
+.profile-details {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+}
+
+.profile-details .feed-avatar {
+    width: 52px;
+    height: 52px;
+}
+
+.profile-details dl {
+    min-width: 0;
+    margin: 0;
+}
+
+.profile-details dd + dt {
+    margin-top: 12px;
+}
+
+.profile-details dd {
+    white-space: pre-wrap;
+    color: #52617a;
+}
+
+@media (max-width: 780px) {
+    .profile-layout {
+        width: 100%;
+    }
+
+    .profile-sidebar,
+    .profile-content {
+        grid-column: 1;
+        grid-row: auto;
+    }
+}

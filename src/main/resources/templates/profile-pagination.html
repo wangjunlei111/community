@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<body>
+<nav class="feed-pagination" th:fragment="links(path, label, totalPosts, currentPage, totalPages, pageNumbers)" th:aria-label="${label}" aria-describedby="feed-page-summary"
+     th:if="${totalPages gt 0}">
+    <span class="sr-only" id="feed-page-summary"
+          th:text="|共 ${totalPosts} 篇 · 第 ${currentPage} / ${totalPages} 页|"></span>
+    <div class="feed-page-links">
+        <a class="feed-page-step" th:if="${!#lists.contains(pageNumbers, 1L)}"
+           th:href="@{${path}(page=1)}" aria-label="第一页" rel="first">«</a>
+        <a class="feed-page-step" th:if="${currentPage gt 1}"
+           th:href="@{${path}(page=${currentPage - 1})}" aria-label="上一页" rel="prev">‹</a>
+        <span class="feed-page-step feed-page-disabled" th:unless="${currentPage gt 1}"
+              role="link" aria-label="上一页" aria-disabled="true">‹</span>
+        <th:block th:each="number : ${pageNumbers}">
+            <span class="feed-page-current" th:if="${number == currentPage}" aria-current="page"
+                  th:aria-label="|第 ${number} 页|" th:text="${number}"></span>
+            <a th:unless="${number == currentPage}" th:href="@{${path}(page=${number})}"
+               th:aria-label="|第 ${number} 页|" th:text="${number}"></a>
+        </th:block>
+        <a class="feed-page-step" th:if="${currentPage lt totalPages}"
+           th:href="@{${path}(page=${currentPage + 1})}" aria-label="下一页" rel="next">›</a>
+        <span class="feed-page-step feed-page-disabled" th:unless="${currentPage lt totalPages}"
+              role="link" aria-label="下一页" aria-disabled="true">›</span>
+        <a class="feed-page-step" th:if="${!#lists.contains(pageNumbers, totalPages)}"
+           th:href="@{${path}(page=${totalPages})}" aria-label="最后一页" rel="last">»</a>
+    </div>
+</nav>
+</body>
+</html>

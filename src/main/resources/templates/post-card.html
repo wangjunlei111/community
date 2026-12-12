@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<body>
+<article class="feed-card" th:fragment="card(question)">
+    <header class="feed-author">
+        <img th:if="${!#strings.isEmpty(question.avatarUrl)}" th:src="${question.avatarUrl}"
+             class="feed-avatar" alt="" loading="lazy" referrerpolicy="no-referrer">
+        <span th:if="${#strings.isEmpty(question.avatarUrl)}"
+              class="feed-avatar feed-avatar-placeholder" aria-hidden="true">人</span>
+        <strong th:text="${#strings.isEmpty(question.authorName) ? '社区用户' : question.authorName}">作者</strong>
+        <span class="feed-date" th:text="${question.publishedAt()}"></span>
+    </header>
+    <h3><a th:href="@{/posts/{id}(id=${question.id})}" th:text="${question.title}">帖子标题</a></h3>
+    <p class="feed-body" th:if="${#strings.length(question.description) le 260}"
+       th:text="${question.description}"></p>
+    <details class="feed-details" th:if="${#strings.length(question.description) gt 260}">
+        <summary th:text="${#strings.abbreviate(question.description, 260)}"></summary>
+        <p class="feed-body" th:text="${question.description}"></p>
+    </details>
+    <a class="feed-image-link" th:if="${question.hasImage}" th:href="@{/posts/{id}/image(id=${question.id})}">
+        <img class="feed-image" th:src="@{/posts/{id}/image(id=${question.id})}" alt="帖子配图" loading="lazy">
+    </a>
+    <footer class="feed-meta">
+        <a class="feed-tag" th:if="${!#strings.isEmpty(question.tag)}"
+           th:href="@{/(tag=${question.tag})}" th:text="${question.tag}">标签</a>
+        <div class="feed-counts">
+            <span th:text="${question.commentCount + ' 评论'}"></span>
+            <span th:text="${question.viewCount + ' 阅读'}"></span>
+            <span th:text="${question.followCount + ' 关注'}"></span>
+        </div>
+    </footer>
+</article>
+</body>
+</html>
