@@ -4,43 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>发布帖子 - 596游戏社区</title>
-    <link rel="stylesheet" href="/css/bootstrap.min.css">
+    <th:block th:replace="~{navigation :: assets}"></th:block>
     <style>
         body {
             margin: 0;
             background: #f5f7fb;
             color: #17233a;
             font-family: system-ui, "Microsoft YaHei", sans-serif;
-        }
-
-        .publish-header {
-            background: #fff;
-            border-bottom: 1px solid #e1e7f0;
-        }
-
-        .publish-header .container {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 20px;
-            width: 100%;
-            max-width: 792px;
-            min-height: 60px;
-            padding: 12px 20px;
-        }
-
-        .publish-brand {
-            color: #17233a;
-            font-size: 18px;
-            font-weight: 700;
-            white-space: nowrap;
-        }
-
-        .publish-user {
-            min-width: 0;
-            color: #4c5c75;
-            overflow-wrap: anywhere;
-            text-align: right;
         }
 
         .publish-main.container {
@@ -150,12 +120,7 @@
     </style>
 </head>
 <body>
-<header class="publish-header">
-    <div class="container">
-        <a class="publish-brand" href="/">596游戏社区</a>
-        <span class="publish-user" th:if="${session.user != null}" th:text="${session.user.displayName}"></span>
-    </div>
-</header>
+<th:block th:replace="~{navigation :: navbar}"></th:block>
 
 <main class="container publish-main">
     <section class="publish-card" aria-labelledby="publish-title">

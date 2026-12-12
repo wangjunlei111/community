@@ -40,6 +40,13 @@ public interface QuestionMapper {
                                       @Param("limit") int limit);
 
     @Select("""
+            SELECT COUNT(*)
+            FROM QUESTION q
+            WHERE (#{tag,jdbcType=VARCHAR} IS NULL OR q.TAG = #{tag,jdbcType=VARCHAR})
+            """)
+    long countPosts(@Param("tag") String tag);
+
+    @Select("""
             SELECT IMAGE_TYPE, IMAGE_CONTENT
             FROM QUESTION
             WHERE ID = #{id} AND IMAGE_TYPE IS NOT NULL
