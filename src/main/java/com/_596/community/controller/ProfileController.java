@@ -1,6 +1,7 @@
 package com._596.community.controller;
 
 import com._596.community.dto.GithubUser;
+import com._596.community.interceptor.RequireLogin;
 import com._596.community.service.PostCommentService;
 import com._596.community.service.QuestionService;
 import lombok.RequiredArgsConstructor;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.SessionAttribute;
 import org.springframework.web.server.ResponseStatusException;
 
 @Controller
+@RequireLogin
 @RequiredArgsConstructor
 public class ProfileController {
     private final QuestionService questionService;
@@ -26,13 +28,9 @@ public class ProfileController {
 
     @GetMapping("/profile/{action}")
     public String profile(@PathVariable String action,
-                          @SessionAttribute(name = "user", required = false) GithubUser user,
+                          @SessionAttribute("user") GithubUser user,
                           @RequestParam(defaultValue = "1") long page,
                           Model model) {
-        if (user == null || user.getId() == null) {
-            return "redirect:/login/github";
-        }
-
         // 仅使用当前会话中的 GitHub 账号查询个人数据。
         long postCount;
         long replyCount;

@@ -1,6 +1,7 @@
 package com._596.community.controller;
 
 import com._596.community.dto.GithubUser;
+import com._596.community.interceptor.RequireLogin;
 import com._596.community.mapper.QuestionMapper;
 import com._596.community.service.PostCommentService;
 import jakarta.servlet.http.HttpSession;
@@ -42,13 +43,11 @@ public class PostController {
         return "post";
     }
 
+    @RequireLogin
     @PostMapping("/posts/{id}/comments")
-    public String comment(@PathVariable long id, @SessionAttribute(name = "user", required = false) GithubUser user,
+    public String comment(@PathVariable long id, @SessionAttribute("user") GithubUser user,
                           @RequestParam(defaultValue = "") String body, @RequestParam(defaultValue = "") String token,
                           HttpSession session, RedirectAttributes redirect) {
-        if (user == null || user.getId() == null) {
-            return "redirect:/login/github";
-        }
         // 校验与当前登录会话绑定的表单令牌。
         if (!token.equals(session.getAttribute(COMMENT_TOKEN))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);

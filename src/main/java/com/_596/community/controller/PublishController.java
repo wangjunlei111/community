@@ -1,6 +1,7 @@
 package com._596.community.controller;
 
 import com._596.community.dto.GithubUser;
+import com._596.community.interceptor.RequireLogin;
 import com._596.community.dto.PostImage;
 import com._596.community.mapper.QuestionMapper;
 import jakarta.servlet.http.HttpSession;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.SessionAttribute;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
@@ -30,11 +32,9 @@ public class PublishController {
     private static final int MAX_IMAGE_DIMENSION = 4096;
     private final QuestionMapper questionMapper;
 
+    @RequireLogin
     @GetMapping("/publish")
     public String publish(HttpSession session, Model model) {
-        if (!(session.getAttribute("user") instanceof GithubUser)) {
-            return "redirect:/login/github";
-        }
         if (session.getAttribute(PUBLISH_TOKEN) == null) {
             session.setAttribute(PUBLISH_TOKEN, UUID.randomUUID().toString());
         }
@@ -43,6 +43,7 @@ public class PublishController {
         return "publish";
     }
 
+    @RequireLogin
     @PostMapping("/publish")
     public String submit(@RequestParam(defaultValue = "") String title,
                          @RequestParam(defaultValue = "") String description,
@@ -50,10 +51,8 @@ public class PublishController {
                          @RequestParam(defaultValue = "") String token,
                          @RequestParam(required = false) UUID submissionId,
                          @RequestParam(required = false) MultipartFile image,
+                         @SessionAttribute("user") GithubUser user,
                          HttpSession session, Model model, RedirectAttributes redirect) {
-        if (!(session.getAttribute("user") instanceof GithubUser user)) {
-            return "redirect:/login/github";
-        }
         if (submissionId == null || token.isBlank() || !token.equals(session.getAttribute(PUBLISH_TOKEN))) {
             return "redirect:/publish";
         }
