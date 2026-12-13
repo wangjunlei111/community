@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="row(comment, postId)" th:id="|comment-${comment.id}|">
+    <div class="feed-author">
+        <strong th:text="${#strings.isEmpty(comment.authorName) ? '社区用户' : comment.authorName}"></strong>
+        <span class="feed-date" th:text="${comment.publishedAt()}"></span>
+    </div>
+    <p class="comment-target" th:if="${comment.replyToId != null}">
+        <a th:href="|#comment-${comment.replyToId}|"
+           th:text="|回复 @${#strings.isEmpty(comment.replyToName) ? '社区用户' : comment.replyToName}|">回复</a>
+    </p>
+    <p class="feed-body" th:text="${comment.body}"></p>
+    <a class="comment-reply" th:if="${session.user != null}"
+       th:href="@{/posts/{id}(id=${postId},replyTo=${comment.id})} + '#comment-form'">回复</a>
+</div>
+</body>
+</html>

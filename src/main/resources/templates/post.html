@@ -14,24 +14,31 @@
         <article th:replace="~{post-card :: card(${question})}"></article>
         <section class="feed-card" id="comments" aria-labelledby="comments-title">
             <h2 id="comments-title">评论</h2>
-            <form th:if="${session.user != null}" th:action="@{/posts/{id}/comments(id=${question.id})}" method="post">
+            <form id="comment-form" th:if="${session.user != null}" th:action="@{/posts/{id}/comments(id=${question.id})}" method="post">
                 <p class="text-danger" role="alert" th:if="${commentError}" th:text="${commentError}"></p>
                 <input type="hidden" name="token" th:value="${commentToken}">
+                <div class="comment-target" th:if="${replyTarget != null}">
+                    <input type="hidden" name="replyTo" th:value="${replyTarget.id}">
+                    <span th:text="|回复 @${#strings.isEmpty(replyTarget.authorName) ? '社区用户' : replyTarget.authorName}|"></span>
+                    <a th:href="@{/posts/{id}(id=${question.id})} + '#comment-form'">取消回复</a>
+                </div>
                 <div class="form-group">
                     <label for="comment-body">写评论</label>
                     <textarea class="form-control" id="comment-body" name="body" rows="3"
                               maxlength="2000" required th:text="${commentDraft}"></textarea>
                 </div>
-                <button class="btn btn-primary" type="submit">发表评论</button>
+                <button class="btn btn-primary" type="submit"
+                        th:text="${replyTarget == null ? '发表评论' : '发送回复'}">发表评论</button>
             </form>
             <a th:if="${session.user == null}" th:href="@{/login/github}">登录后发表评论</a>
             <hr>
             <p th:if="${#lists.isEmpty(comments)}">还没有评论。</p>
-            <article th:each="comment : ${comments}" th:id="|comment-${comment.id}|" class="feed-meta">
-                <div>
-                    <strong th:text="${#strings.isEmpty(comment.authorName) ? '社区用户' : comment.authorName}"></strong>
-                    <span class="feed-date" th:text="${comment.publishedAt()}"></span>
-                    <p class="feed-body" th:text="${comment.body}"></p>
+            <article th:each="thread : ${comments}" class="comment-thread">
+                <div th:replace="~{post-comment :: row(${thread.root}, ${question.id})}"></div>
+                <div class="comment-replies" th:unless="${#lists.isEmpty(thread.replies)}">
+                    <th:block th:each="reply : ${thread.replies}">
+                        <div th:replace="~{post-comment :: row(${reply}, ${question.id})}"></div>
+                    </th:block>
                 </div>
             </article>
         </section>

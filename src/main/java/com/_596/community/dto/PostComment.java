@@ -4,7 +4,8 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
-public record PostComment(long id, long postId, String postTitle, String authorName, String body, long createdAt) {
+public record PostComment(long id, long postId, String postTitle, String authorName, String body, long createdAt,
+                          Long replyToId, String replyToName) {
     private static final DateTimeFormatter DATE_FORMAT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
 
