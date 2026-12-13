@@ -58,7 +58,6 @@
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
-            <version>2.5.252</version>
             <scope>runtime</scope>
         </dependency>
         <dependency>
@@ -122,4 +121,53 @@
         </plugins>
     </build>
 
+    <profiles>
+        <profile>
+            <id>mybatis-generator</id>
+            <properties>
+                <!-- Flyway 在 target 下准备生成用的表结构，和应用数据库分开。 -->
+                <mbg.jdbc.url>jdbc:h2:file:${project.build.directory}/mbg-schema</mbg.jdbc.url>
+                <mbg.target.directory>${project.basedir}/src/main/java</mbg.target.directory>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.flywaydb</groupId>
+                        <artifactId>flyway-maven-plugin</artifactId>
+                        <version>${flyway.version}</version>
+                        <configuration>
+                            <url>${mbg.jdbc.url}</url>
+                            <user>sa</user>
+                            <locations>
+                                <location>filesystem:${project.basedir}/src/main/resources/db/migration</location>
+                            </locations>
+                        </configuration>
+                        <dependencies>
+                            <dependency>
+                                <groupId>com.h2database</groupId>
+                                <artifactId>h2</artifactId>
+                                <version>${h2.version}</version>
+                            </dependency>
+                        </dependencies>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.mybatis.generator</groupId>
+                        <artifactId>mybatis-generator-maven-plugin</artifactId>
+                        <version>2.0.0</version>
+                        <configuration>
+                            <configurationFile>${project.basedir}/src/main/mybatis/generatorConfig.xml</configurationFile>
+                            <overwrite>true</overwrite>
+                        </configuration>
+                        <dependencies>
+                            <dependency>
+                                <groupId>com.h2database</groupId>
+                                <artifactId>h2</artifactId>
+                                <version>${h2.version}</version>
+                            </dependency>
+                        </dependencies>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

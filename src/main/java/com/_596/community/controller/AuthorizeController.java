@@ -3,7 +3,7 @@ package com._596.community.controller;
 import com._596.community.dto.AccessTokenDTO;
 import com._596.community.dto.GithubUser;
 import com._596.community.mapper.UserMapper;
-import com._596.community.model.User;
+import com._596.community.generated.model.User;
 import com._596.community.provider.GithubProvider;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.serializer.SerializerFeature;

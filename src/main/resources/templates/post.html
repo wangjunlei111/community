@@ -17,10 +17,11 @@
             <form id="comment-form" th:if="${session.user != null}" th:action="@{/posts/{id}/comments(id=${question.id})}" method="post">
                 <p class="text-danger" role="alert" th:if="${commentError}" th:text="${commentError}"></p>
                 <input type="hidden" name="token" th:value="${commentToken}">
+                <input type="hidden" name="commentPage" th:value="${discussion.pages.currentPage}">
                 <div class="comment-target" th:if="${replyTarget != null}">
                     <input type="hidden" name="replyTo" th:value="${replyTarget.id}">
                     <span th:text="|回复 @${#strings.isEmpty(replyTarget.authorName) ? '社区用户' : replyTarget.authorName}|"></span>
-                    <a th:href="@{/posts/{id}(id=${question.id})} + '#comment-form'">取消回复</a>
+                    <a th:href="@{/posts/{id}(id=${question.id},commentPage=${discussion.pages.currentPage})} + '#comment-form'">取消回复</a>
                 </div>
                 <div class="form-group">
                     <label for="comment-body">写评论</label>
@@ -32,8 +33,8 @@
             </form>
             <a th:if="${session.user == null}" th:href="@{/login/github}">登录后发表评论</a>
             <hr>
-            <p th:if="${#lists.isEmpty(comments)}">还没有评论。</p>
-            <article th:each="thread : ${comments}" class="comment-thread">
+            <p th:if="${#lists.isEmpty(discussion.threads)}">还没有评论。</p>
+            <article th:each="thread : ${discussion.threads}" class="comment-thread">
                 <div th:replace="~{post-comment :: row(${thread.root}, ${question.id})}"></div>
                 <div class="comment-replies" th:unless="${#lists.isEmpty(thread.replies)}">
                     <th:block th:each="reply : ${thread.replies}">
@@ -41,6 +42,9 @@
                     </th:block>
                 </div>
             </article>
+            <nav th:replace="~{profile-pagination :: links('/posts/' + ${question.id}, '评论分页',
+                    ${discussion.total}, ${discussion.pages.currentPage}, ${discussion.pages.totalPages},
+                    ${discussion.pages.numbers}, 'commentPage', '#comments', '串')}"></nav>
         </section>
     </section>
 </main>

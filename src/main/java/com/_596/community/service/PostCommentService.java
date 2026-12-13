@@ -15,15 +15,23 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class PostCommentService {
-    private static final int PAGE_SIZE = 20;
+    private static final int RECEIVED_PAGE_SIZE = 20;
+    private static final int THREAD_PAGE_SIZE = 10;
     private final PostCommentMapper mapper;
 
-    public List<CommentThread> listForPost(long postId) {
+    @Transactional(readOnly = true)
+    public ThreadPage listForPost(long postId, long requestedPage) {
+        long total = mapper.countRoots(postId);
+        var pages = PageWindow.of(total, THREAD_PAGE_SIZE, requestedPage);
+        if (total == 0) {
+            return new ThreadPage(List.of(), total, pages);
+        }
+        long offset = (pages.currentPage() - 1) * THREAD_PAGE_SIZE;
         List<CommentThread> threads = new ArrayList<>();
         Map<Long, CommentThread> threadByCommentId = new HashMap<>();
 
         // 按 ID 正序处理，先找到上级所在的讨论串，再把回复追加到同一层。
-        for (PostComment comment : mapper.findForPost(postId)) {
+        for (PostComment comment : mapper.findThreadPage(postId, offset, THREAD_PAGE_SIZE)) {
             CommentThread thread;
             if (comment.replyToId() == null) {
                 thread = new CommentThread(comment, new ArrayList<>());
@@ -34,7 +42,12 @@ public class PostCommentService {
             }
             threadByCommentId.put(comment.id(), thread);
         }
-        return threads.reversed();
+        return new ThreadPage(threads.reversed(), total, pages);
+    }
+
+    public Long pageContaining(long postId, long commentId) {
+        Long newerRoots = mapper.countRootsBeforeComment(postId, commentId);
+        return newerRoots == null ? null : newerRoots / THREAD_PAGE_SIZE + 1;
     }
 
     public PostComment findReplyTarget(long postId, long commentId) {
@@ -47,9 +60,9 @@ public class PostCommentService {
 
     public ReceivedPage listReceived(long accountId, long requestedPage) {
         long total = countReceived(accountId);
-        var pages = PageWindow.of(total, PAGE_SIZE, requestedPage);
-        long offset = (pages.currentPage() - 1) * PAGE_SIZE;
-        var comments = mapper.findReceived(Long.toString(accountId), offset, PAGE_SIZE);
+        var pages = PageWindow.of(total, RECEIVED_PAGE_SIZE, requestedPage);
+        long offset = (pages.currentPage() - 1) * RECEIVED_PAGE_SIZE;
+        var comments = mapper.findReceived(Long.toString(accountId), offset, RECEIVED_PAGE_SIZE);
         return new ReceivedPage(comments, total, pages);
     }
 
@@ -64,6 +77,9 @@ public class PostCommentService {
     }
 
     public record CommentThread(PostComment root, List<PostComment> replies) {
+    }
+
+    public record ThreadPage(List<CommentThread> threads, long total, PageWindow pages) {
     }
 
     public record ReceivedPage(List<PostComment> comments, long total, PageWindow pages) {

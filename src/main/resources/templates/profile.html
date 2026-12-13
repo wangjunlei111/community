@@ -45,7 +45,7 @@
             </div>
 
             <nav th:replace="~{profile-pagination :: links('/profile/questions', '我的帖子分页',
-                    ${posts.totalPosts}, ${posts.currentPage}, ${posts.totalPages}, ${posts.pageNumbers})}"></nav>
+                    ${posts.totalPosts}, ${posts.currentPage}, ${posts.totalPages}, ${posts.pageNumbers}, 'page', '', '篇')}"></nav>
         </th:block>
 
         <th:block th:if="${section == 'replies'}">
@@ -57,12 +57,12 @@
                     <strong th:text="${#strings.isEmpty(comment.authorName) ? '社区用户' : comment.authorName}"></strong>
                     <span class="feed-date" th:text="${comment.publishedAt()}"></span>
                 </div>
-                <h3><a th:href="@{/posts/{id}(id=${comment.postId})} + |#comment-${comment.id}|"
+                <h3><a th:href="@{/posts/{id}/comments/{commentId}(id=${comment.postId},commentId=${comment.id})}"
                        th:text="${comment.postTitle}">帖子标题</a></h3>
                 <p class="feed-body" th:text="${comment.body}"></p>
             </article>
             <nav th:replace="~{profile-pagination :: links('/profile/replies', '回复分页',
-                    ${replies.total}, ${replies.pages.currentPage}, ${replies.pages.totalPages}, ${replies.pages.numbers})}"></nav>
+                    ${replies.total}, ${replies.pages.currentPage}, ${replies.pages.totalPages}, ${replies.pages.numbers}, 'page', '', '条')}"></nav>
         </th:block>
 
         <div class="feed-card profile-details" th:if="${section == 'details'}" th:with="user=${session.user}">

@@ -9,6 +9,9 @@
               class="feed-avatar feed-avatar-placeholder" aria-hidden="true">人</span>
         <strong th:text="${#strings.isEmpty(question.authorName) ? '社区用户' : question.authorName}">作者</strong>
         <span class="feed-date" th:text="${question.publishedAt()}"></span>
+        <span class="feed-date" th:if="${question.editedAt != null}">已编辑</span>
+        <a class="btn btn-default btn-xs" th:if="${canEdit}"
+           th:href="@{/posts/{id}/edit(id=${question.id})}">编辑</a>
     </header>
     <h3><a th:href="@{/posts/{id}(id=${question.id})}" th:text="${question.title}">帖子标题</a></h3>
     <p class="feed-body" th:if="${#strings.length(question.description) le 260}"

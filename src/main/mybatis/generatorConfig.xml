@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE generatorConfiguration
+        PUBLIC "-//mybatis.org//DTD MyBatis Generator Configuration 1.0//EN"
+        "https://mybatis.org/dtd/mybatis-generator-config_1_0.dtd">
+<generatorConfiguration>
+    <context id="community" targetRuntime="MyBatis3Simple">
+        <property name="javaFileEncoding" value="UTF-8"/>
+        <commentGenerator>
+            <property name="suppressDate" value="true"/>
+        </commentGenerator>
+        <jdbcConnection driverClass="org.h2.Driver" connectionURL="${mbg.jdbc.url};IFEXISTS=TRUE"
+                        userId="sa" password=""/>
+        <modelGenerator targetPackage="com._596.community.generated.model"
+                        targetProject="${mbg.target.directory}"/>
+        <clientGenerator type="ANNOTATEDMAPPER" targetPackage="com._596.community.generated.mapper"
+                         targetProject="${mbg.target.directory}"/>
+        <table schema="PUBLIC" tableName="user" domainObjectName="User" mapperName="UserCrudMapper"
+               delimitIdentifiers="true">
+            <generatedKey column="ID" sqlStatement="JDBC" identity="true"/>
+        </table>
+        <!-- 详情页的配图接口只需要 ID、媒体类型和图片内容。 -->
+        <table schema="PUBLIC" tableName="QUESTION" domainObjectName="PostAttachment"
+               enableInsert="false" enableUpdateByPrimaryKey="false" enableDeleteByPrimaryKey="false"
+               enableSelectByExample="false">
+            <ignoreColumnsByRegex pattern=".*">
+                <except column="ID"/>
+                <except column="IMAGE_TYPE"/>
+                <except column="IMAGE_CONTENT"/>
+            </ignoreColumnsByRegex>
+        </table>
+    </context>
+</generatorConfiguration>

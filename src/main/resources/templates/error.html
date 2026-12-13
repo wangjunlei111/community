@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>请求出错 - 596游戏社区</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            color: #17233a;
+            background: #f5f7fb;
+            font-family: system-ui, "Microsoft YaHei", sans-serif;
+        }
+
+        main {
+            max-width: 540px;
+            margin: clamp(32px, 10vw, 96px) auto;
+            padding: clamp(24px, 6vw, 40px);
+            border: 1px solid #e1e7f0;
+            border-radius: 16px;
+            background: #fff;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 26px;
+        }
+
+        p {
+            margin: 12px 0 24px;
+            color: #52627a;
+            line-height: 1.6;
+        }
+
+        a {
+            display: inline-block;
+            padding: 9px 14px;
+            border-radius: 8px;
+            color: #fff;
+            background: #3157bd;
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+<main>
+    <h1 th:text="|请求出错（${status}）|">请求出错</h1>
+    <p th:text="${errorMessage ?: '暂时无法完成请求，请稍后重试。'}">暂时无法完成请求，请稍后重试。</p>
+    <a th:href="@{/}">返回首页</a>
+</main>
+</body>
+</html>

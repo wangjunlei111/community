@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <body>
-<div th:fragment="row(comment, postId)" th:id="|comment-${comment.id}|">
+<div class="comment-item" th:fragment="row(comment, postId)" th:id="|comment-${comment.id}|">
     <div class="feed-author">
         <strong th:text="${#strings.isEmpty(comment.authorName) ? '社区用户' : comment.authorName}"></strong>
         <span class="feed-date" th:text="${comment.publishedAt()}"></span>

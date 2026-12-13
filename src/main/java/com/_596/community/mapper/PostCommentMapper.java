@@ -29,8 +29,42 @@ public interface PostCommentMapper {
             WHERE owner.ACCOUNT_ID = #{accountId} AND c.AUTHOR_ID <> q.CREATOR
             """;
 
-    @Select(COMMENT_QUERY + "WHERE c.POST_ID = #{postId} ORDER BY c.ID")
-    List<PostComment> findForPost(@Param("postId") long postId);
+    @Select("SELECT COUNT(*) FROM POST_COMMENT WHERE POST_ID = #{postId} AND REPLY_TO_ID IS NULL")
+    long countRoots(@Param("postId") long postId);
+
+    // 先分页选出顶层评论，再递归读取这些讨论串中的全部回复。
+    @Select("""
+            WITH RECURSIVE thread_members (COMMENT_ID) AS (
+                SELECT ID FROM (
+                    SELECT ID FROM POST_COMMENT
+                    WHERE POST_ID = #{postId} AND REPLY_TO_ID IS NULL
+                    ORDER BY ID DESC OFFSET #{offset} ROWS FETCH NEXT #{limit} ROWS ONLY
+                ) roots
+                UNION ALL
+                SELECT child.ID FROM POST_COMMENT child
+                JOIN thread_members member ON child.REPLY_TO_ID = member.COMMENT_ID
+                WHERE child.POST_ID = #{postId}
+            )
+            """ + COMMENT_QUERY + """
+            JOIN thread_members member ON c.ID = member.COMMENT_ID
+            ORDER BY c.ID
+            """)
+    List<PostComment> findThreadPage(@Param("postId") long postId, @Param("offset") long offset,
+                                     @Param("limit") int limit);
+
+    @Select("""
+            WITH RECURSIVE ancestors (COMMENT_ID, PARENT_ID) AS (
+                SELECT ID, REPLY_TO_ID FROM POST_COMMENT WHERE POST_ID = #{postId} AND ID = #{commentId}
+                UNION ALL
+                SELECT parent.ID, parent.REPLY_TO_ID FROM POST_COMMENT parent
+                JOIN ancestors child ON parent.ID = child.PARENT_ID
+                WHERE parent.POST_ID = #{postId}
+            )
+            SELECT (SELECT COUNT(*) FROM POST_COMMENT newer
+                    WHERE newer.POST_ID = #{postId} AND newer.REPLY_TO_ID IS NULL AND newer.ID > root.COMMENT_ID)
+            FROM ancestors root WHERE root.PARENT_ID IS NULL
+            """)
+    Long countRootsBeforeComment(@Param("postId") long postId, @Param("commentId") long commentId);
 
     @Select(COMMENT_QUERY + "WHERE c.POST_ID = #{postId} AND c.ID = #{commentId}")
     PostComment findReplyTarget(@Param("postId") long postId, @Param("commentId") long commentId);

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>发布帖子 - 596游戏社区</title>
+    <title th:text="|${editingPost == null ? '发布帖子' : '编辑帖子'} - 596游戏社区|">发布帖子 - 596游戏社区</title>
     <th:block th:replace="~{navigation :: assets}"></th:block>
     <style>
         body {
@@ -124,13 +124,14 @@
 
 <main class="container publish-main">
     <section class="publish-card" aria-labelledby="publish-title">
-        <h1 id="publish-title">发布帖子</h1>
+        <h1 id="publish-title" th:text="${editingPost == null ? '发布帖子' : '编辑帖子'}">发布帖子</h1>
         <div class="alert alert-success" role="status" th:if="${message}" th:text="${message}"></div>
         <div class="alert alert-danger" role="alert" th:if="${error}" th:text="${error}"></div>
 
-        <form action="/publish" method="post" enctype="multipart/form-data">
+        <form th:action="${editingPost == null} ? @{/publish} : @{/posts/{id}/edit(id=${editingPost.id})}"
+              method="post" enctype="multipart/form-data">
             <input type="hidden" name="token" th:value="${session.publishToken}">
-            <input type="hidden" name="submissionId" th:value="${submissionId}">
+            <input type="hidden" name="submissionId" th:if="${editingPost == null}" th:value="${submissionId}">
 
             <div class="form-group">
                 <label for="title">标题</label>
@@ -156,11 +157,20 @@
                 <input class="form-control" id="image" name="image" type="file"
                        accept="image/jpeg,image/png" aria-describedby="image-help">
                 <p class="help-block" id="image-help">可上传一张 JPG 或 PNG，最大 5 MB。</p>
+                <div th:if="${editingPost != null and editingPost.hasImage}">
+                    <a th:href="@{/posts/{id}/image(id=${editingPost.id})}">查看当前配图</a>
+                    <label class="checkbox-inline">
+                        <input type="checkbox" name="removeImage" value="true" th:checked="${removeImage}"> 删除当前配图
+                    </label>
+                    <p class="help-block">上传新图会替换当前配图，两项都留空则保留。</p>
+                </div>
             </div>
 
             <div class="publish-actions">
-                <a class="btn btn-default" href="/">返回首页</a>
-                <button class="btn btn-primary" type="submit">发布帖子</button>
+                <a class="btn btn-default" th:if="${editingPost == null}" th:href="@{/}">返回首页</a>
+                <a class="btn btn-default" th:if="${editingPost != null}" th:href="@{/posts/{id}(id=${editingPost.id})}">取消</a>
+                <button class="btn btn-primary" type="submit"
+                        th:text="${editingPost == null ? '发布帖子' : '保存修改'}">发布帖子</button>
             </div>
         </form>
     </section>
