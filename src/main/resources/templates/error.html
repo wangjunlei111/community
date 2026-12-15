@@ -46,7 +46,7 @@
 <body>
 <main>
     <h1 th:text="|请求出错（${status}）|">请求出错</h1>
-    <p th:text="${errorMessage ?: '暂时无法完成请求，请稍后重试。'}">暂时无法完成请求，请稍后重试。</p>
+    <p id="error-message" th:data-code="${errorCode}" th:text="${errorMessage ?: '暂时无法完成请求，请稍后重试。'}">暂时无法完成请求，请稍后重试。</p>
     <a th:href="@{/}">返回首页</a>
 </main>
 </body>

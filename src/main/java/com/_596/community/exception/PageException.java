@@ -1,17 +1,13 @@
 package com._596.community.exception;
 
-import org.springframework.http.HttpStatus;
+import lombok.Getter;
 
-/** A request failure with a message intended for the user. */
+@Getter
 public class PageException extends RuntimeException {
-    private final HttpStatus status;
+    private final ErrorCode errorCode;
 
-    public PageException(HttpStatus status, String message) {
-        super(message);
-        this.status = status;
-    }
-
-    public HttpStatus getStatus() {
-        return status;
+    public PageException(ErrorCode errorCode) {
+        super(errorCode.getMessage());
+        this.errorCode = errorCode;
     }
 }

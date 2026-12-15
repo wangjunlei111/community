@@ -6,6 +6,7 @@
     <title th:text="|${question.title} - 596游戏社区|">帖子 - 596游戏社区</title>
     <th:block th:replace="~{navigation :: assets}"></th:block>
     <link rel="stylesheet" th:href="@{/css/index-feed.css}">
+    <script defer th:src="@{/js/comment.js}"></script>
 </head>
 <body>
 <th:block th:replace="~{navigation :: navbar}"></th:block>
@@ -15,36 +16,41 @@
         <section class="feed-card" id="comments" aria-labelledby="comments-title">
             <h2 id="comments-title">评论</h2>
             <form id="comment-form" th:if="${session.user != null}" th:action="@{/posts/{id}/comments(id=${question.id})}" method="post">
-                <p class="text-danger" role="alert" th:if="${commentError}" th:text="${commentError}"></p>
+                <p class="text-danger" role="alert" id="comment-error" th:data-login="@{/login/github}" th:text="${commentError}"></p>
+                <input type="hidden" name="submissionId" th:value="${submissionId}">
                 <input type="hidden" name="token" th:value="${commentToken}">
                 <input type="hidden" name="commentPage" th:value="${discussion.pages.currentPage}">
-                <div class="comment-target" th:if="${replyTarget != null}">
-                    <input type="hidden" name="replyTo" th:value="${replyTarget.id}">
-                    <span th:text="|回复 @${#strings.isEmpty(replyTarget.authorName) ? '社区用户' : replyTarget.authorName}|"></span>
-                    <a th:href="@{/posts/{id}(id=${question.id},commentPage=${discussion.pages.currentPage})} + '#comment-form'">取消回复</a>
-                </div>
+                <input type="hidden" name="replyTo" th:value="${replyTarget?.id}">
                 <div class="form-group">
-                    <label for="comment-body">写评论</label>
+                    <label for="comment-body"
+                           th:text="${replyTarget == null ? '写评论' : '回复 @' + (#strings.isEmpty(replyTarget.authorName) ? '社区用户' : replyTarget.authorName)}">写评论</label>
                     <textarea class="form-control" id="comment-body" name="body" rows="3"
                               maxlength="2000" required th:text="${commentDraft}"></textarea>
                 </div>
-                <button class="btn btn-primary" type="submit"
-                        th:text="${replyTarget == null ? '发表评论' : '发送回复'}">发表评论</button>
+                <div class="comment-form-actions">
+                    <button class="btn btn-primary" type="submit"
+                            th:text="${replyTarget == null ? '发表评论' : '发送回复'}">发表评论</button>
+                    <a class="btn btn-default comment-cancel" th:classappend="${replyTarget == null} ? 'hidden'"
+                       th:href="@{/posts/{id}(id=${question.id},commentPage=${discussion.pages.currentPage})} + '#comment-form'">取消回复</a>
+                </div>
             </form>
             <a th:if="${session.user == null}" th:href="@{/login/github}">登录后发表评论</a>
             <hr>
-            <p th:if="${#lists.isEmpty(discussion.threads)}">还没有评论。</p>
-            <article th:each="thread : ${discussion.threads}" class="comment-thread">
-                <div th:replace="~{post-comment :: row(${thread.root}, ${question.id})}"></div>
-                <div class="comment-replies" th:unless="${#lists.isEmpty(thread.replies)}">
-                    <th:block th:each="reply : ${thread.replies}">
-                        <div th:replace="~{post-comment :: row(${reply}, ${question.id})}"></div>
-                    </th:block>
-                </div>
-            </article>
-            <nav th:replace="~{profile-pagination :: links('/posts/' + ${question.id}, '评论分页',
-                    ${discussion.total}, ${discussion.pages.currentPage}, ${discussion.pages.totalPages},
-                    ${discussion.pages.numbers}, 'commentPage', '#comments', '串')}"></nav>
+            <div id="comment-list" th:fragment="commentList" th:data-count="${commentCount}"
+                 th:data-page="${discussion.pages.currentPage}" th:data-focus="${focus}" th:data-next="${submissionId}">
+                <p th:if="${#lists.isEmpty(discussion.threads)}">还没有评论。</p>
+                <article th:each="thread : ${discussion.threads}" class="comment-thread">
+                    <div th:replace="~{post-comment :: row(${thread.root}, ${postId})}"></div>
+                    <div class="comment-replies" th:unless="${#lists.isEmpty(thread.replies)}">
+                        <th:block th:each="reply : ${thread.replies}">
+                            <div th:replace="~{post-comment :: row(${reply}, ${postId})}"></div>
+                        </th:block>
+                    </div>
+                </article>
+                <nav th:replace="~{pagination :: links(@{/posts/{id}(id=${postId})} + '?commentPage=', '评论分页',
+                        ${discussion.total}, ${discussion.pages.currentPage}, ${discussion.pages.totalPages},
+                        ${discussion.pages.numbers}, '#comments', '串')}"></nav>
+            </div>
         </section>
     </section>
 </main>

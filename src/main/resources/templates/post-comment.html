@@ -11,7 +11,7 @@
            th:text="|回复 @${#strings.isEmpty(comment.replyToName) ? '社区用户' : comment.replyToName}|">回复</a>
     </p>
     <p class="feed-body" th:text="${comment.body}"></p>
-    <a class="comment-reply" th:if="${session.user != null}"
+    <a class="comment-reply" th:data-id="${comment.id}" th:if="${session.user != null}"
        th:href="@{/posts/{id}(id=${postId},replyTo=${comment.id})} + '#comment-form'">回复</a>
 </div>
 </body>

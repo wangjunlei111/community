@@ -1,9 +1,12 @@
 package com._596.community.interceptor;
 
 import com._596.community.dto.GithubUser;
+import com._596.community.exception.ErrorCode;
+import com._596.community.exception.PageException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.stereotype.Component;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 
@@ -27,6 +30,10 @@ public class SessionInterceptor implements HandlerInterceptor {
             return true;
         }
 
+        if (method.hasMethodAnnotation(ResponseBody.class)
+                || "XMLHttpRequest".equals(request.getHeader("X-Requested-With"))) {
+            throw new PageException(ErrorCode.NOT_LOGIN);
+        }
         response.sendRedirect(request.getContextPath() + "/login/github");
         return false;
     }

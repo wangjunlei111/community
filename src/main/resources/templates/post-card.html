@@ -27,8 +27,8 @@
         <a class="feed-tag" th:if="${!#strings.isEmpty(question.tag)}"
            th:href="@{/(tag=${question.tag})}" th:text="${question.tag}">标签</a>
         <div class="feed-counts">
-            <span th:text="${question.commentCount + ' 评论'}"></span>
-            <span th:text="${question.viewCount + ' 阅读'}"></span>
+            <span class="post-comment-count" th:text="${question.commentCount + ' 评论'}"></span>
+            <span th:text="|${detailViewCount == null ? question.viewCount : detailViewCount} 阅读|"></span>
             <span th:text="${question.followCount + ' 关注'}"></span>
         </div>
     </footer>

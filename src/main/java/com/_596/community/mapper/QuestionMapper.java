@@ -28,38 +28,42 @@ public interface QuestionMapper extends PostAttachmentMapper {
                @Param("createdAt") long createdAt, @Param("submissionId") String submissionId,
                @Param("imageType") String imageType, @Param("imageContent") byte[] imageContent);
 
-    @Select("""
+    String POST_QUERY = """
             SELECT q.ID, q.TITLE, q.DESCRIPTION, q.TAG, q.GMT_CREATE,
                    q.COMMENT_COUNT, q.VIEW_COUNT, q.FOLLOW_COUNT, u.NAME, u.AVATAR_URL,
                    q.IMAGE_TYPE IS NOT NULL AS HAS_IMAGE, u.ACCOUNT_ID, q.EDITED_AT
             FROM QUESTION q
             JOIN "user" u ON u.ID = q.CREATOR
-            WHERE (#{tag,jdbcType=VARCHAR} IS NULL OR q.TAG = #{tag,jdbcType=VARCHAR})
-              AND (#{accountId,jdbcType=VARCHAR} IS NULL OR u.ACCOUNT_ID = #{accountId,jdbcType=VARCHAR})
+            """;
+
+    String POST_FILTER = """
+            <where>
+                <if test="tag != null">AND q.TAG = #{tag}</if>
+                <if test="accountId != null">AND u.ACCOUNT_ID = #{accountId}</if>
+            </where>
+            """;
+
+    @Select("<script>" + POST_QUERY + POST_FILTER + """
             ORDER BY q.GMT_CREATE DESC, q.ID DESC
             OFFSET #{offset} ROWS FETCH NEXT #{limit} ROWS ONLY
+            </script>
             """)
     List<QuestionFeedItem> findRecent(@Param("tag") String tag, @Param("accountId") String accountId,
                                       @Param("offset") long offset, @Param("limit") int limit);
 
+    // CREATOR 有非空外键约束，只有按账号筛选时才需要关联用户表。
     @Select("""
-            SELECT COUNT(*)
-            FROM QUESTION q
-            JOIN "user" u ON u.ID = q.CREATOR
-            WHERE (#{tag,jdbcType=VARCHAR} IS NULL OR q.TAG = #{tag,jdbcType=VARCHAR})
-              AND (#{accountId,jdbcType=VARCHAR} IS NULL OR u.ACCOUNT_ID = #{accountId,jdbcType=VARCHAR})
-            """)
+            <script>
+            SELECT COUNT(*) FROM QUESTION q
+            <if test="accountId != null">JOIN "user" u ON u.ID = q.CREATOR</if>
+            """ + POST_FILTER + "</script>")
     long countPosts(@Param("tag") String tag, @Param("accountId") String accountId);
 
-    @Select("""
-            SELECT q.ID, q.TITLE, q.DESCRIPTION, q.TAG, q.GMT_CREATE,
-                   q.COMMENT_COUNT, q.VIEW_COUNT, q.FOLLOW_COUNT, u.NAME, u.AVATAR_URL,
-                   q.IMAGE_TYPE IS NOT NULL AS HAS_IMAGE, u.ACCOUNT_ID, q.EDITED_AT
-            FROM QUESTION q
-            JOIN "user" u ON u.ID = q.CREATOR
-            WHERE q.ID = #{id}
-            """)
+    @Select(POST_QUERY + "WHERE q.ID = #{id}")
     QuestionFeedItem findPost(@Param("id") long id);
+
+    @Select("SELECT COMMENT_COUNT FROM QUESTION WHERE ID = #{id}")
+    long findCommentCount(@Param("id") long id);
 
     // 保存时在同一条语句中验证所有权；仅在明确替换或删除时更新配图。
     @Update("""

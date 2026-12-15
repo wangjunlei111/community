@@ -372,11 +372,29 @@ body {
     object-fit: contain;
 }
 
-.comment-thread {
-    padding: 14px 0;
+.comment-form-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
 }
 
-.comment-thread + .comment-thread {
+.comment-cancel.btn-default {
+    background: #f0f4fb;
+    border-color: #a6b7d1;
+    color: #263756;
+    font-weight: 600;
+}
+
+.comment-cancel.btn-default:hover,
+.comment-cancel.btn-default:focus-visible {
+    background: #e4ecfa;
+    border-color: #526b9e;
+    color: #1d2939;
+}
+
+.comment-thread {
+    padding: 14px 0;
     border-top: 1px solid #edf0f5;
 }
 

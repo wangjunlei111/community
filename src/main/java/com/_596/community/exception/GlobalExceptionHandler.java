@@ -1,5 +1,7 @@
 package com._596.community.exception;
 
+import com._596.community.dto.ResultDTO;
+import org.springframework.http.ResponseEntity;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -16,14 +18,34 @@ import org.springframework.web.servlet.ModelAndView;
 @ControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler(value = PageException.class, produces = "application/json")
+    public ResponseEntity<ResultDTO<Void>> jsonPageError(PageException exception) {
+        var error = exception.getErrorCode();
+        return ResponseEntity.status(error.getStatus()).body(ResultDTO.error(error));
+    }
+
+    @ExceptionHandler(value = Exception.class, produces = "application/json")
+    public ResponseEntity<ResultDTO<Void>> jsonError(Exception exception, HttpServletRequest request,
+                                                      HttpServletResponse response) {
+        var status = resolveStatus(exception, request, response);
+        return ResponseEntity.status(status).body(ResultDTO.error(ErrorCode.forStatus(status)));
+    }
+
     @ExceptionHandler(PageException.class)
     public ModelAndView handlePageException(PageException exception) {
-        return errorPage(exception.getStatus(), exception.getMessage());
+        var error = exception.getErrorCode();
+        return errorPage(error.getStatus(), error);
     }
 
     @ExceptionHandler(Exception.class)
     public ModelAndView handleUnexpectedException(Exception exception, HttpServletRequest request,
                                                   HttpServletResponse response) {
+        var status = resolveStatus(exception, request, response);
+        return errorPage(status, ErrorCode.forStatus(status));
+    }
+
+    private HttpStatusCode resolveStatus(Exception exception, HttpServletRequest request,
+                                         HttpServletResponse response) {
         HttpStatusCode status;
         // 保留 Spring MVC 决定的 HTTP 状态和响应头，错误页使用固定提示。
         if (exception instanceof ErrorResponse error) {
@@ -38,26 +60,15 @@ public class GlobalExceptionHandler {
         if (status.is5xxServerError()) {
             log.error("Request failed: {} {}", request.getMethod(), request.getRequestURI(), exception);
         }
-        return errorPage(status, defaultMessage(status));
+        return status;
     }
 
-    private static ModelAndView errorPage(HttpStatusCode status, String message) {
+    private static ModelAndView errorPage(HttpStatusCode status, ErrorCode error) {
         var page = new ModelAndView("error");
         page.setStatus(status);
         page.addObject("status", status.value());
-        page.addObject("errorMessage", message);
+        page.addObject("errorCode", error.getCode());
+        page.addObject("errorMessage", error.getMessage());
         return page;
-    }
-
-    private static String defaultMessage(HttpStatusCode status) {
-        return switch (status.value()) {
-            case 400 -> "请求参数有误，请检查后重试。";
-            case 403 -> "你没有权限执行此操作。";
-            case 404 -> "你要访问的页面不存在。";
-            case 405 -> "该页面不支持此请求方式。";
-            case 413 -> "上传的文件或提交内容过大，请缩小后重试。";
-            case 415 -> "提交的内容格式不受支持。";
-            default -> status.is5xxServerError() ? "服务器暂时无法完成请求，请稍后重试。" : "请求无法完成，请返回首页。";
-        };
     }
 }

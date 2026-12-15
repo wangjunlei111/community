@@ -1,13 +1,13 @@
 package com._596.community.mapper;
 
 import com._596.community.dto.PostComment;
-import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
+import java.util.UUID;
 
 @Mapper
 public interface PostCommentMapper {
@@ -81,20 +81,35 @@ public interface PostCommentMapper {
     List<PostComment> findReceived(@Param("accountId") String accountId, @Param("offset") long offset,
                                   @Param("limit") int limit);
 
+    @Select("SELECT EXISTS(SELECT 1 FROM QUESTION WHERE ID = #{postId})")
+    boolean postExists(@Param("postId") long postId);
+
     // 写入回复时在同一条 SQL 中验证目标评论属于当前帖子。
-    @Insert("""
-            INSERT INTO POST_COMMENT (POST_ID, AUTHOR_ID, BODY, CREATED_AT, REPLY_TO_ID)
-            SELECT q.ID, u.ID, #{body}, #{createdAt}, target.ID
+    @Select(value = """
+            SELECT ID FROM FINAL TABLE (
+            INSERT INTO POST_COMMENT (POST_ID, AUTHOR_ID, BODY, CREATED_AT, REPLY_TO_ID, SUBMISSION_ID)
+            SELECT q.ID, u.ID, #{body}, #{createdAt}, target.ID, #{submissionId,jdbcType=OTHER}
             FROM QUESTION q
             JOIN "user" u ON u.ACCOUNT_ID = #{accountId}
             LEFT JOIN POST_COMMENT target ON target.ID = #{replyToId,jdbcType=BIGINT} AND target.POST_ID = q.ID
             WHERE q.ID = #{postId}
               AND (#{replyToId,jdbcType=BIGINT} IS NULL OR target.ID IS NOT NULL)
             ORDER BY u.ID FETCH FIRST 1 ROW ONLY
-            """)
-    int insert(@Param("postId") long postId, @Param("accountId") String accountId,
+            )
+            """, affectData = true)
+    Long insert(@Param("postId") long postId, @Param("accountId") String accountId,
                @Param("body") String body, @Param("createdAt") long createdAt,
-               @Param("replyToId") Long replyToId);
+               @Param("replyToId") Long replyToId, @Param("submissionId") UUID submissionId);
+
+    @Select("""
+            SELECT c.ID FROM POST_COMMENT c JOIN "user" u ON u.ID = c.AUTHOR_ID
+            WHERE u.ACCOUNT_ID = #{accountId} AND c.POST_ID = #{postId}
+              AND c.SUBMISSION_ID = #{submissionId} AND c.BODY = #{body}
+              AND c.REPLY_TO_ID IS NOT DISTINCT FROM #{replyToId,jdbcType=BIGINT}
+            """)
+    Long findSubmission(@Param("postId") long postId, @Param("accountId") String accountId,
+                        @Param("submissionId") UUID submissionId, @Param("body") String body,
+                        @Param("replyToId") Long replyToId);
 
     @Update("UPDATE QUESTION SET COMMENT_COUNT = COMMENT_COUNT + 1 WHERE ID = #{postId}")
     void incrementPostCount(@Param("postId") long postId);

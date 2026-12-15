@@ -2,15 +2,15 @@ package com._596.community.controller;
 
 import com._596.community.dto.AccessTokenDTO;
 import com._596.community.dto.GithubUser;
-import com._596.community.mapper.UserMapper;
 import com._596.community.generated.model.User;
+import com._596.community.mapper.UserMapper;
 import com._596.community.provider.GithubProvider;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.serializer.SerializerFeature;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Controller;
@@ -24,15 +24,14 @@ import java.io.IOException;
 import java.util.UUID;
 
 @Controller
+@RequiredArgsConstructor
 @Slf4j
 public class AuthorizeController {
     private static final String OAUTH_STATE = "githubOAuthState";
 
-    @Autowired
-    private GithubProvider githubProvider;
+    private final GithubProvider githubProvider;
 
-    @Autowired
-    private UserMapper userMapper;
+    private final UserMapper userMapper;
 
     @Value("${github.client.id}")
     private String clientId;

@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 @Controller
 @RequiredArgsConstructor
-public class indexController {
+public class IndexController {
     private final QuestionService questionService;
 
     @GetMapping("/")

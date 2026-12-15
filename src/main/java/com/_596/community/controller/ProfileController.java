@@ -1,12 +1,12 @@
 package com._596.community.controller;
 
 import com._596.community.dto.GithubUser;
+import com._596.community.exception.ErrorCode;
 import com._596.community.exception.PageException;
 import com._596.community.interceptor.RequireLogin;
 import com._596.community.service.PostCommentService;
 import com._596.community.service.QuestionService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -55,7 +55,7 @@ public class ProfileController {
                 replyCount = commentService.countReceived(user.getId());
                 title = "个人资料";
             }
-            default -> throw new PageException(HttpStatus.NOT_FOUND, "这个个人中心栏目不存在。");
+            default -> throw new PageException(ErrorCode.PROFILE_NOT_FOUND);
         }
 
         model.addAttribute("section", action);
