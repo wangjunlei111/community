@@ -20,6 +20,7 @@ public enum ErrorCode {
     COMMENT_NOT_FOUND(3001, HttpStatus.NOT_FOUND, "这条评论不存在，或不属于当前帖子。"),
     COMMENT_INVALID(3002, HttpStatus.BAD_REQUEST, "请输入 1 至 2000 个字符。"),
     COMMENT_CONFLICT(3003, HttpStatus.CONFLICT, "此表单已提交，请刷新后再试。"),
+    COMMENT_FORBIDDEN(3004, HttpStatus.FORBIDDEN, "只能删除自己的评论。"),
     BAD_REQUEST(4000, HttpStatus.BAD_REQUEST, "请求参数有误，请检查后重试。"),
     FORBIDDEN(4003, HttpStatus.FORBIDDEN, "你没有权限执行此操作。"),
     NOT_FOUND(4004, HttpStatus.NOT_FOUND, "你要访问的页面不存在。"),

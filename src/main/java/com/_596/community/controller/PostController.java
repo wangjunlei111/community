@@ -3,7 +3,6 @@ package com._596.community.controller;
 import com._596.community.dto.GithubUser;
 import com._596.community.exception.ErrorCode;
 import com._596.community.exception.PageException;
-import com._596.community.interceptor.RequireLogin;
 import com._596.community.mapper.QuestionMapper;
 import com._596.community.service.PostCommentService;
 import com._596.community.service.PostViewService;
@@ -25,6 +24,8 @@ public class PostController {
     @GetMapping("/posts/{id}")
     public String post(@PathVariable long id, @SessionAttribute(name = "user", required = false) GithubUser user,
                        @RequestParam(required = false) Long replyTo,
+                       @RequestParam(required = false) Long focus,
+                       @RequestParam(defaultValue = "false") boolean refreshSession,
                        @RequestParam(defaultValue = "1") long commentPage, HttpServletRequest request, Model model) {
         var post = questionMapper.findPost(id);
         if (post == null) {
@@ -35,19 +36,17 @@ public class PostController {
             model.addAttribute("submissionId", UUID.randomUUID());
         }
         if (replyTo != null && user != null) {
-            var target = commentService.findReplyTarget(id, replyTo);
-            if (target == null) {
-                throw new PageException(ErrorCode.COMMENT_NOT_FOUND);
-            }
-            model.addAttribute("replyTarget", target);
-            commentPage = commentService.requirePage(id, replyTo);
+            model.addAttribute("replyTarget", commentService.requireTarget(id, replyTo));
+            focus = replyTo;
         }
+        model.addAttribute("focus", focus);
         model.addAttribute("question", post);
         model.addAttribute("canEdit", user != null && post.isOwnedBy(user.getId()));
         model.addAttribute("postId", id);
         model.addAttribute("commentCount", post.commentCount());
-        model.addAttribute("discussion", commentService.listForPost(id, commentPage));
-        if ("GET".equals(request.getMethod())) {
+        model.addAttribute("discussion", commentService.listForPost(id, commentPage, focus,
+                user == null ? null : user.getId().toString()));
+        if (!refreshSession && "GET".equals(request.getMethod())) {
             model.addAttribute("detailViewCount", viewService.recordView(id, request.getSession()));
         }
         return "post";

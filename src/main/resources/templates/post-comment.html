@@ -1,18 +1,54 @@
 <!DOCTYPE html>
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <body>
-<div class="comment-item" th:fragment="row(comment, postId)" th:id="|comment-${comment.id}|">
-    <div class="feed-author">
-        <strong th:text="${#strings.isEmpty(comment.authorName) ? '社区用户' : comment.authorName}"></strong>
-        <span class="feed-date" th:text="${comment.publishedAt()}"></span>
-    </div>
-    <p class="comment-target" th:if="${comment.replyToId != null}">
-        <a th:href="|#comment-${comment.replyToId}|"
-           th:text="|回复 @${#strings.isEmpty(comment.replyToName) ? '社区用户' : comment.replyToName}|">回复</a>
-    </p>
-    <p class="feed-body" th:text="${comment.body}"></p>
-    <a class="comment-reply" th:data-id="${comment.id}" th:if="${session.user != null}"
-       th:href="@{/posts/{id}(id=${postId},replyTo=${comment.id})} + '#comment-form'">回复</a>
+<div class="comment-item" th:fragment="row(comment, postId)" th:id="|comment-${comment.id}|"
+     th:data-id="${comment.id}">
+    <p class="deleted-comment" th:if="${comment.deleted}">该评论已由作者删除</p>
+    <th:block th:unless="${comment.deleted}">
+        <header class="feed-author">
+            <img th:if="${!#strings.isEmpty(comment.avatarUrl)}" th:src="${comment.avatarUrl}"
+                 class="feed-avatar" alt="" loading="lazy" referrerpolicy="no-referrer">
+            <span class="feed-avatar feed-avatar-placeholder" th:if="${#strings.isEmpty(comment.avatarUrl)}"
+                  aria-hidden="true"><span class="glyphicon glyphicon-user"></span></span>
+            <strong th:text="${#strings.isEmpty(comment.authorName) ? '社区用户' : comment.authorName}"></strong>
+            <span class="author-badge" th:if="${comment.owner}">楼主</span>
+            <time class="feed-date" th:title="${comment.publishedAt()}" th:data-time="${comment.createdAt}"
+                  th:text="${comment.publishedAt()}"></time>
+        </header>
+        <p class="comment-target" th:if="${comment.replyToId != null}">
+            <span th:if="${comment.targetDeleted}">回复已删除的评论</span>
+            <a th:unless="${comment.targetDeleted}"
+               th:href="@{/posts/{id}/comments/{target}(id=${postId},target=${comment.replyToId})}"
+               th:text="|回复 @${#strings.isEmpty(comment.replyToName) ? '社区用户' : comment.replyToName}|"></a>
+        </p>
+        <p class="feed-body" th:text="${comment.body}"></p>
+        <div class="comment-actions">
+            <button type="button" class="comment-like" th:attr="aria-pressed=${comment.liked}"
+                    th:aria-label="${comment.liked ? '取消点赞' : '点赞'}">
+                <span class="glyphicon glyphicon-thumbs-up" aria-hidden="true"></span>
+                <span class="like-count" th:text="${comment.likes}"></span>
+            </button>
+            <a class="comment-reply" th:data-id="${comment.id}"
+               th:href="@{/posts/{id}(id=${postId},replyTo=${comment.id})} + '#comment-form'">回复</a>
+            <button type="button" class="comment-delete" th:if="${comment.mine}">删除</button>
+        </div>
+    </th:block>
+</div>
+
+<div class="comment-replies" th:fragment="replies" th:data-page="${replies.pages.currentPage}"
+     th:data-total="${replies.total}">
+    <th:block th:each="reply : ${replies.items}">
+        <div th:replace="~{post-comment :: row(${reply}, ${postId})}"></div>
+    </th:block>
+    <nav class="reply-pages" th:if="${replies.pages.totalPages > 1}" aria-label="串内回复分页">
+        <button type="button" th:disabled="${replies.pages.currentPage == 1}"
+                th:data-page="${replies.pages.currentPage - 1}" aria-label="上一页回复">‹</button>
+        <button type="button" th:each="number : ${replies.pages.numbers}" th:data-page="${number}"
+                th:attr="aria-current=${number == replies.pages.currentPage ? 'page' : null}"
+                th:disabled="${number == replies.pages.currentPage}" th:text="${number}"></button>
+        <button type="button" th:disabled="${replies.pages.currentPage == replies.pages.totalPages}"
+                th:data-page="${replies.pages.currentPage + 1}" aria-label="下一页回复">›</button>
+    </nav>
 </div>
 </body>
 </html>

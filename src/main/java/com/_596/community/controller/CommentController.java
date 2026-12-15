@@ -25,23 +25,58 @@ public class CommentController {
     @GetMapping("/posts/{id}/comments/{commentId}")
     public String locateComment(@PathVariable long id, @PathVariable long commentId,
                                 RedirectAttributes redirect) {
-        // 每次点击定位链接时重新计算页码，避免新评论改变旧讨论串所在页。
-        redirect.addAttribute("commentPage", commentService.requirePage(id, commentId));
+        commentService.requireTarget(id, commentId);
+        // 目标可能位于串内第二页，交给详情页按当前数据同时计算两层页码。
+        redirect.addAttribute("focus", commentId);
         return "redirect:/posts/" + id + "#comment-" + commentId;
     }
 
-    // 根据实际写入的 ID 定位讨论串，复用首屏的模板和分页逻辑。
-    @GetMapping("/posts/{id}/comments/list")
-    public String commentList(@PathVariable long id, @RequestParam long focus, Model model) {
-        return renderList(id, focus, model);
+    @GetMapping("/posts/{id}/comments/{rootId}/replies")
+    public String replies(@PathVariable long id, @PathVariable long rootId,
+                          @RequestParam(defaultValue = "1") long page,
+                          @SessionAttribute(name = "user", required = false) GithubUser user, Model model) {
+        model.addAttribute("postId", id);
+        model.addAttribute("replies", commentService.replies(id, rootId, page, viewer(user)));
+        return "post-comment :: replies";
     }
 
-    private String renderList(long id, long focus, Model model) {
-        long page = commentService.requirePage(id, focus);
+    @GetMapping("/posts/{id}/comments/list")
+    public String commentList(@PathVariable long id, @RequestParam long focus,
+                              @SessionAttribute(name = "user", required = false) GithubUser user, Model model) {
+        return renderList(id, 1, focus, user, model);
+    }
+
+    private String viewer(GithubUser user) {
+        return user == null ? null : user.getId().toString();
+    }
+
+    private String renderList(long id, long page, Long focus, GithubUser user, Model model) {
         model.addAttribute("postId", id);
+        model.addAttribute("focus", focus);
         model.addAttribute("commentCount", questionMapper.findCommentCount(id));
-        model.addAttribute("discussion", commentService.listForPost(id, page));
+        model.addAttribute("discussion", commentService.listForPost(id, page, focus, viewer(user)));
         return "post :: commentList";
+    }
+
+    @RequireLogin
+    @ResponseBody
+    @PostMapping("/posts/{id}/comments/{commentId}/like")
+    public ResultDTO<Long> like(@PathVariable long id, @PathVariable long commentId,
+                                @SessionAttribute("user") GithubUser user, @RequestParam boolean liked,
+                                @RequestParam(defaultValue = "") String token, HttpSession session) {
+        checkToken(session, token);
+        return ResultDTO.ok(commentService.setLike(id, commentId, user.getId(), liked));
+    }
+
+    @RequireLogin
+    @PostMapping("/posts/{id}/comments/{commentId}/delete")
+    public String delete(@PathVariable long id, @PathVariable long commentId,
+                         @SessionAttribute("user") GithubUser user,
+                         @RequestParam(defaultValue = "1") long commentPage,
+                         @RequestParam(defaultValue = "") String token, HttpSession session, Model model) {
+        checkToken(session, token);
+        commentService.delete(id, commentId, user.getId());
+        return renderList(id, commentPage, null, user, model);
     }
 
     // 页面提交直接返回渲染好的评论区，保留原来的 JSON 接口供其他客户端使用。
@@ -53,9 +88,8 @@ public class CommentController {
                                  @RequestParam(required = false) Long replyTo,
                                  @RequestParam UUID submissionId, HttpSession session, Model model) {
         long focus = submit(id, user, body, token, replyTo, submissionId, session);
-        model.addAttribute("focus", focus);
         model.addAttribute("submissionId", UUID.randomUUID());
-        return renderList(id, focus, model);
+        return renderList(id, 1, focus, user, model);
     }
 
     @RequireLogin
@@ -109,8 +143,7 @@ public class CommentController {
             redirect.addAttribute("commentPage", commentPage);
             return "redirect:/posts/" + id + "#comment-form";
         }
-        commentService.add(id, user.getId(), content, replyTo, submissionId);
-        return replyTo == null ? "redirect:/posts/" + id + "#comments"
-                : "redirect:/posts/" + id + "/comments/" + replyTo;
+        long added = commentService.add(id, user.getId(), content, replyTo, submissionId);
+        return "redirect:/posts/" + id + "/comments/" + added;
     }
 }

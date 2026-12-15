@@ -1,126 +1,140 @@
-# 6. 一条回复怎样保存、分页、定位和高亮
+# 06　评论与讨论串
 
-[学习目录](README.md) · 上一章 [首页、标签、分页和个人中心](05-pages.md)
+[手册首页](README.md)　/　[上一章 · 首页与个人中心](05-pages.md)　/　[下一章 · 阅读和异常](07-views-errors.md)
 
-**对照源码**　[PostController.java](../src/main/java/com/_596/community/controller/PostController.java) · [CommentController.java](../src/main/java/com/_596/community/controller/CommentController.java) · [PostCommentService.java](../src/main/java/com/_596/community/service/PostCommentService.java) · [PostCommentMapper.java](../src/main/java/com/_596/community/mapper/PostCommentMapper.java) · [PostComment.java](../src/main/java/com/_596/community/dto/PostComment.java) · [post.html](../src/main/resources/templates/post.html) · [post-comment.html](../src/main/resources/templates/post-comment.html) · [comment.js](../src/main/resources/static/js/comment.js)
+> **先动手**　找一条有回复的一级评论，打开浏览器的 Network 面板。第一次点「展开」会出现一次 GET，收起后再展开同一页没有新请求。接着回复其中一位玩家，查看 POST 返回的 HTML 和地址栏变化。
 
-假设登录的是 panda596，GitHub ID 为 596，本地 ID 为 7。帖子 42 下已有另一位作者写的评论 100。我们要回复「周六八点可以吗？」。本章从页面点击走到数据库，再返回浏览器。
+## 从一场联机邀约开始
 
-## 1. 先区分页面上的三个动作
+帖子 42 下面有四条发言。页面只缩进一层，数据库同时保存两个关系。
 
-|动作|浏览器干了什么|服务器是否收到请求|
-|---|---|---|
-|点击回复|读取 data-id 和作者文字，修改隐藏字段、标题、按钮，聚焦输入框|脚本正常时没有请求|
-|点击取消回复|清空正文、replyTo，恢复写评论，隐藏取消按钮，整理地址|没有写请求|
-|发送回复|序列化表单，POST 返回最新讨论列表，替换对应 DOM|正常成功路径一次 POST|
+| ID | 内容 | 直接回复谁 · REPLY_TO_ID | 属于哪一串 · ROOT_ID |
+| --- | --- | --- | --- |
+| 100 | 周末组队吗？ | 空 | 空 |
+| 101 | 周六可以。 | 100 | 100 |
+| 102 | 我也参加！ | 100 | 100 |
+| 103 | @101 八点见？ | 101 | 100 |
 
-post-comment.html 给回复链接同时提供 `data-id` 和带 replyTo 的 href。comment.js 给固定父节点 #comments 绑定委托监听，按 .comment-reply 匹配点击目标。因为局部更新会替换整个 #comment-list，直接绑定在旧子节点上的事件会随旧 DOM 消失。固定父节点仍在，新回复同样能继续被回复。
+页面顶部显示 **4 条评论**，100 下面的按钮显示 **展开 3 条回复**。帖子总数包含一级评论和所有有效回复。串内数量只数该根下面尚未删除的回复，包括回复的回复。
 
-~~~javascript
-const name = $(this).closest('.comment-item').find('.feed-author strong').text();
-setReply(this.dataset.id, name);
-body.trigger('focus');
+第一层按 ID 从新到旧排列，第二层按 ID 从旧到新排列，双方独立分页，每页各 10 条。这样玩家能优先看到新话题，展开后又可以按时间顺序读对话。
+
+### 先看数据库，再看页面
+
+[V13 迁移](../src/main/resources/db/migration/V13__comment_threads_and_likes.sql) 增加 ROOT_ID、DELETED、串内查询索引和 COMMENT_LIKE。已有数据通过递归查询从每个根往下走，沿途带着根 ID，在临时表中记录归属，然后一次回填。
+
+新评论写入时直接继承父节点归属。
+
+~~~sql
+COALESCE(target.ROOT_ID, target.ID)
 ~~~
 
-在例子中写入 replyTo 的值是 100，显示文字来自目标作者。提交不依赖这个名字，服务端根据评论 ID 查询真实关系。取消会执行 `body.val('')`。发送失败保留正文。若业务码为 3001，目标已经失效，页面会清除回复对象并提示重新选择。其余处理见[统一错误码](07-views-errors.md)。这两条路径不能共用一个无条件清空函数。
+- 一级评论没有 target，结果为空。
+- 回复 100 时目标本身是根，取 100 的 ID。
+- 回复 101 时已有 ROOT_ID，直接沿用 100。
 
-## 2. 现在成功路径只发一次请求
+**为什么还要保留 REPLY_TO_ID？** 只存 100 就无法知道 103 实际在和 101 对话。模板里「回复 @玩家」使用直接父节点；展开、分页、定位使用根节点。
 
-~~~text
-POST /posts/42/comments?ajax=fragment
-Content-Type: application/x-www-form-urlencoded
-X-Requested-With: XMLHttpRequest
-
-token=会话令牌
-submissionId=当前表单的UUID
-commentPage=当前页
-replyTo=100
-body=周六八点可以吗？
-~~~
-
-上面按字段展开，浏览器实际会进行 URL 编码。`form.serialize()` 收集带 name 的表单控件，disabled 字段通常不会被序列化，所以发送时正文用 readOnly 锁定，按钮用 disabled，另有 sending 防止重复触发。15 秒超时只说明浏览器没有及时收到响应，数据库仍有可能已经提交。
+## 一次展开会经过哪些代码
 
 ~~~mermaid
 sequenceDiagram
-    participant B as comment.js
+    participant B as 浏览器
     participant C as CommentController
     participant S as PostCommentService
-    participant D as H2
-    B->>C: POST ajax=fragment
-    C->>C: 检查登录、token、正文
-    C->>S: add(42,596,正文,100,UUID)
-    S->>D: INSERT SELECT 并取回新主键
-    S->>D: COMMENT_COUNT 加一
-    D-->>S: 事务完成
-    S-->>C: 新评论 ID 103
-    C->>S: 计算 103 所在页并读取讨论串
-    C-->>B: post :: commentList
-    B->>B: 替换列表、更新计数、定位 #comment-103
+    participant M as PostCommentMapper
+    B->>C: GET /posts/42/comments/100/replies?page=1
+    C->>S: replies(42,100,1,当前账号)
+    S->>M: findRoot 校验归属并取有效回复总数
+    S->>M: findReplies 查询这一页
+    S-->>C: ReplyPage
+    C-->>B: post-comment :: replies
+    B->>B: 填入对应楼层并展开
 ~~~
 
-CommentController.submitFragment 与 JSON 接口共用 submit。校验会话令牌后对 body 做 strip，长度为 1 到 2000。成功后将 focus 和下一次 submissionId 放进 Model。renderList 计算实际所在页，读取评论计数和讨论串，只渲染 post.html 的 commentList 片段。帖子正文、导航、输入框不会被替换。这个操作不会额外触发帖子详情的阅读计数。
+### 首次访问
 
-### 为什么代码里还有其他入口
+PostController 调用 listForPost。countRoots 和 findRoots 共用 ROOT_FILTER，确保总页数和查询范围一致。普通首屏只渲染一级评论及汇总信息，不把全部回复正文塞进隐藏节点。
 
-|接口|返回值和用途|
-|---|---|
-|`POST /posts/{id}/comments?ajax=fragment`|当前页面使用，要求提交编号，成功返回一段 HTML|
-|`POST /posts/{id}/comments?ajax=true`|兼容 JSON 客户端，成功时 code 为 0，ResultDTO.data 为评论 ID 字符串|
-|`POST /posts/{id}/comments`|无 ajax 参数时的普通表单提交，成功重定向，失败用 Flash 回填|
-|`GET /posts/{id}/comments/list?focus=103`|按已有评论重新读取 HTML 片段，仍可独立使用|
-|`GET /posts/{id}/comments/103`|从个人中心等位置重新定位页码并重定向|
+一级评论带头像、楼主标志、发布时间、点赞数和当前用户状态。楼主由本地用户 ID 与帖子 CREATOR 比较，显示名相同不会误判。头像为空时显示文字占位。时间元素保留完整时间，JS 每分钟更新「刚刚」「几分钟前」等相对时间。
 
-早期实现先 POST 获取 JSON 再 GET 获取片段。现在只在需要时独立读取片段。一次 HTTP 请求仍包含多次 SQL，不能把两个计数混为一谈。
+### 展开、翻页与缓存
 
-## 3. SQL 如何保证回复关系有效
+1. comment.js 将点击委托给固定容器 `#comments`。列表局部替换后，新按钮仍然有效。
+2. 第一次展开请求对应根的回复片段。后端同时校验帖子、根 ID 和可见状态。拿另一个帖子的根 ID 请求会得到 404。
+3. 收起仅隐藏面板，保留当前页 DOM。再次展开直接显示。点击页码时只替换这一串的内容。
+4. 重新提交评论后列表会重新渲染，旧 DOM 缓存随之失效。其他玩家的新回复不会主动推送到已打开的页面。
 
-在 PostCommentMapper.insert 找到 `SELECT ID FROM FINAL TABLE (...)`。内部 INSERT … SELECT 同时选择三类记录。
+## 发送回复与定位
 
-1. 用 URL 的 postId 找 QUESTION。
-2. 用会话的 GitHub ID 匹配本地用户，写入 AUTHOR_ID。
-3. LEFT JOIN 目标评论，连接条件同时要求目标 ID 和 POST_ID 相符。replyTo 为空时允许写顶层评论，非空时必须找到匹配目标。
+假设登录的是 GitHub 用户 596，对 101 点击「回复」。脚本把作者名写到 label，把 ID 写入隐藏字段。然后浏览器发出一次表单 POST。
 
-如果 100 属于帖子 43，向帖子 42 提交 replyTo=100 不会选出待插入行。服务层发现返回 ID 为空，抛出 404。单独的外键只能验证目标存在，不能自动验证同帖归属。H2 的 FINAL TABLE 直接取得本次插入的 ID，避免用 MAX(ID) 误认另一个用户刚刚写入的行。
-
-## 4. 为什么并发提交只增加一次
-
-`PostCommentService.add` 使用 @Transactional 将新增评论和更新帖子计数放在同一事务内。第二步抛出未被处理的运行时异常时，第一步也应回滚。事务保持两项变更一致，唯一约束负责处理同一表单被多次执行。
-
-~~~sql
-ALTER TABLE POST_COMMENT ADD CONSTRAINT UQ_COMMENT_SUBMISSION
-    UNIQUE (AUTHOR_ID, SUBMISSION_ID);
+~~~text
+POST /posts/42/comments?ajax=fragment
+token        当前 Session 中的评论令牌
+submissionId 本次提交的 UUID
+replyTo      101
+body         八点见？
 ~~~
 
-假设四个并发请求带同一用户、同一 UUID、同帖、同目标和同正文。第一条成功插入 ID 103 并增加计数。其他请求遇到 DuplicateKeyException 后，findSubmission 检查账号、帖子、UUID、正文和父评论。匹配就返回 103，提前结束，不再加一。相同 UUID 换不同正文则返回 409。SQL 用 IS NOT DISTINCT FROM 比较可空 replyTo，让两个 NULL 能视为相同目标。
+浏览器实际以表单编码发送。发送期间按钮禁用，正文控件只读，防止重复提交同时保留序列化内容。主动取消会清空正文和目标；请求失败会保留草稿。目标失效时解除回复关系，避免把草稿自动发成一级评论。
 
-旧接口允许不传 submissionId，空值没有同等去重保证。不同 UUID 代表不同操作，即使两条正文相同也允许发布。幂等解决的是「同一次动作被重放」，不等于内容查重。
+### 写入过程
 
-## 5. 如何让所有楼中楼跟着同一个根评论翻页
+1. SessionInterceptor 检查登录，CommentController 校验 token，正文去掉首尾空白后要求 1 到 2000 个字符。
+2. PostCommentService.add 在事务中锁定被回复的有效行。插入语句再次限定同一帖子。作者从会话账号查到本地 ID，浏览器没有指定作者的权力。
+3. H2 的 FINAL TABLE 返回本次新增的 ID。新增评论与帖子 COMMENT_COUNT 加一处于同一个事务，异常回滚时不会只保留其中一步。
+4. 唯一约束 `(AUTHOR_ID, SUBMISSION_ID)` 处理并发重试。同一个编号且帖子、内容、父评论相同，就返回已有 ID，避免二次加一。复用编号但内容不同得到 409。兼容入口省略编号时没有同等去重保证。
 
-|ID|回复目标|正文示意|归属|
-|---:|---:|---|---|
-|100|NULL|周末有人吗|根 100|
-|101|100|我可以|根 100|
-|102|NULL|还有空位吗|根 102|
-|103|100|周六八点可以吗|根 100|
-|104|103|八点见|根 100|
+### 两层页码如何一次算对
 
-一共 5 条评论，只有 2 个讨论串。评论总数 COMMENT_COUNT 为 5，讨论分页 total 为 2。把所有行直接 LIMIT 10 可能把 104 和 100 分开。当前做法分成 SQL 和 Java 两步。
+换一个数据量更大的例子。目标回复 103 属于根 50，有 23 个比 50 新的可见根，同串中有 12 条排在目标之前的有效回复。用整数除法分别计算。
 
-**SQL 先确定根，再取后代。** countRoots 只数 REPLY_TO_ID IS NULL。findThreadPage 的 WITH RECURSIVE 先按 ID 倒序分页取根，再反复查找指向上一批评论的子节点。最终结果按 ID 正序交给 Java。
+~~~text
+一级评论页 = 23 / 10 + 1 = 3
+串内回复页 = 12 / 10 + 1 = 2
+~~~
 
-**Java 用 Map 找归属。** 遇到根 100 创建 CommentThread，存入 Map[100]。遇到 101，从 Map[100] 取到讨论串，追加后令 Map[101] 也指向同一对象。103 同理。遇到 104 时只需看 Map[103] 就能找到根 100。处理完将根列表反转，最新根 102 排在前面。此处依赖正常写入时父评论先于子评论取得 ID，导入历史数据时要注意这个前提。
+个人中心的链接先到 `/posts/42/comments/103`，再重定向到 `/posts/42?focus=103#comment-103`。
 
-页面只缩进一个回复层，用「回复 @某人」表达实际父子关系。每页限制的是根数量，热门讨论串仍可能包含很多回复。数据量大时应测量片段大小，再决定是否增加按串展开。
+服务端通过 focus 找到目标，一次渲染第 3 页以及根 50 的第 2 页。浏览器拿到 HTML 时目标已经存在，锚点负责滚动，CSS 的 :target 提供高亮。
 
-## 6. 定位、高亮和新编号
+提交回复也复用同一套页码计算。成功响应只返回最新列表片段，data-focus 指向新增行，data-next 提供下一次提交编号。页面替换列表、更新计数并滚到新增行。正常发送无需追加 GET。
 
-从个人中心打开 104 时，递归 ancestors 沿 `104 → 103 → 100` 找根。假设有 23 个根比 100 新，每页 10 串，页码是 `23 / 10 + 1 = 3`，这里使用整数除法。定位接口最终把浏览器带到 `/posts/42?commentPage=3#comment-104`。锚点由浏览器处理，CSS 的 .comment-item:target 提供高亮。
+## 点赞和删除
 
-AJAX 成功时 JS 从 data-focus 找新评论，从 data-page 和 data-count 更新页码与帖子计数，从 data-next 取下一次 UUID。使用 history.replaceState 修改当前地址，scrollIntoView 将目标移到视口中央。滚动和高亮分别由 JS 与 CSS 负责。
+| 操作 | 服务器规则 | 为什么这样设计 |
+| --- | --- | --- |
+| 点赞 | POST 到评论下的 `/like`，提交 liked=true | 同一用户和评论只有一个联合主键，重复设置不叠加 |
+| 取消点赞 | 同一接口提交 liked=false | 删除当前用户自己的点赞行，返回实际总数 |
+| 删除 | POST 到 `/delete`，会话用户必须是评论作者 | 仅隐藏按钮无法阻止别人直接发请求 |
+| 删除后仍有回复 | 清空正文，标记 DELETED，移除点赞并减一 | 保留对话关系，避免删除其他人的内容 |
 
-**调试清单** 打开 F12 → Network，筛选 Fetch/XHR。点回复时不应出现写请求；提交成功应看到一条 fragment 请求，Response 内含 comment-list 和新增 ID。再点新增评论下的回复，输入草稿后取消，确认输入框为空。若遇到 401 先检查会话；403 检查表单令牌；404 检查帖子与目标是否匹配；409 检查是否复用了已经提交的编号。
+以上写操作均需登录和评论表单令牌。点赞、回复和删除同一对象时先锁定目标行。删除后不能再给该条点赞或直接回复，但仍可回复其下有效的发言。删除一级评论后若仍有回复，显示占位；最后一个有效回复删除后，整串从可见列表消失。个人中心也过滤已删除评论。
 
----
+## 接口速查
 
-[返回目录](README.md) · 下一章 [阅读量、事务、定时清理和异常处理](07-views-errors.md)
+以下路径均以 `/posts/{id}/comments` 开头。
+
+| 方法 | 后缀 | 成功响应 |
+| --- | --- | --- |
+| POST | `?ajax=fragment` | 评论列表 HTML，要求 UUID |
+| POST | `?ajax=true` | 兼容 JSON，data 是评论 ID 字符串 |
+| POST | 无参数 | 普通表单提交后重定向 |
+| GET | `/list?focus=103` | 目标所在的列表片段 |
+| GET | `/103` | 定位重定向 |
+| GET | `/100/replies?page=2` | 只包含串内回复和分页 |
+| POST | `/103/like` | JSON 中的最新点赞数 |
+| POST | `/103/delete` | 删除后的列表片段 |
+
+## 推荐断点
+
+| 要观察什么 | 从这里开始 |
+| --- | --- |
+| 初次渲染与目标定位 | [PostController](../src/main/java/com/_596/community/controller/PostController.java) · [CommentController](../src/main/java/com/_596/community/controller/CommentController.java) |
+| 事务、锁与分页 | [PostCommentService](../src/main/java/com/_596/community/service/PostCommentService.java) · [PostCommentMapper](../src/main/java/com/_596/community/mapper/PostCommentMapper.java) |
+| 用户状态和时间 | [PostComment](../src/main/java/com/_596/community/dto/PostComment.java) |
+| 按钮、片段、页面行为 | [post.html](../src/main/resources/templates/post.html) · [post-comment.html](../src/main/resources/templates/post-comment.html) · [comment.js](../src/main/resources/static/js/comment.js) · [comments.css](../src/main/resources/static/css/comments.css) |
+| 跨页和权限测试 | [DiscussionTests](../src/test/java/com/_596/community/DiscussionTests.java) |
+
+[返回目录](README.md)　·　[下一章 · 阅读量与异常处理 →](07-views-errors.md)

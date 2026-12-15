@@ -10,10 +10,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -23,41 +20,92 @@ public class PostCommentService {
     private static final int THREAD_PAGE_SIZE = 10;
     private final PostCommentMapper mapper;
 
+    private static final int REPLY_PAGE_SIZE = 10;
+
+    // 默认只查一级评论。定位到回复时，额外读取目标串中的一页。
     @Transactional(readOnly = true)
-    public ThreadPage listForPost(long postId, long requestedPage) {
+    public ThreadPage listForPost(long postId, long requestedPage, Long focus, String viewer) {
+        PostComment target = focus == null ? null : requireTarget(postId, focus);
+        if (target != null) {
+            long root = target.rootId() == null ? target.id() : target.rootId();
+            requestedPage = mapper.countNewerRoots(postId, root) / THREAD_PAGE_SIZE + 1;
+        }
         long total = mapper.countRoots(postId);
         var pages = PageWindow.of(total, THREAD_PAGE_SIZE, requestedPage);
-        if (total == 0) {
-            return new ThreadPage(List.of(), total, pages);
+        List<PostComment> roots = total == 0 ? List.of()
+                : mapper.findRoots(postId, viewer, pages.offset(), THREAD_PAGE_SIZE);
+        ReplyPage expanded = null;
+        if (target != null && target.rootId() != null) {
+            long root = target.rootId();
+            long page = mapper.countEarlierReplies(postId, root, target.id()) / REPLY_PAGE_SIZE + 1;
+            // 列表已经带回各串回复数，定位时无须再次查询根评论。
+            var parent = roots.stream().filter(row -> row.id() == root).findFirst()
+                    .orElseThrow(() -> new PageException(ErrorCode.COMMENT_NOT_FOUND));
+            expanded = replyPage(parent, page, viewer);
         }
-        List<CommentThread> threads = new ArrayList<>();
-        Map<Long, CommentThread> threadByCommentId = new HashMap<>();
-
-        // 按 ID 正序处理，先找到上级所在的讨论串，再把回复追加到同一层。
-        for (PostComment comment : mapper.findThreadPage(postId, pages.offset(), THREAD_PAGE_SIZE)) {
-            CommentThread thread;
-            if (comment.replyToId() == null) {
-                thread = new CommentThread(comment, new ArrayList<>());
-                threads.add(thread);
-            } else {
-                thread = threadByCommentId.get(comment.replyToId());
-                thread.replies().add(comment);
-            }
-            threadByCommentId.put(comment.id(), thread);
-        }
-        return new ThreadPage(threads.reversed(), total, pages);
+        return new ThreadPage(roots, total, pages, expanded);
     }
 
-    public long requirePage(long postId, long commentId) {
-        Long newerRoots = mapper.countRootsBeforeComment(postId, commentId);
-        if (newerRoots == null) {
+    @Transactional(readOnly = true)
+    public ReplyPage replies(long postId, long rootId, long requestedPage, String viewer) {
+        var root = mapper.findRoot(postId, rootId, viewer);
+        if (root == null) {
             throw new PageException(ErrorCode.COMMENT_NOT_FOUND);
         }
-        return newerRoots / THREAD_PAGE_SIZE + 1;
+        return replyPage(root, requestedPage, viewer);
     }
 
-    public PostComment findReplyTarget(long postId, long commentId) {
-        return mapper.findReplyTarget(postId, commentId);
+    private ReplyPage replyPage(PostComment root, long requestedPage, String viewer) {
+        var pages = PageWindow.of(root.replies(), REPLY_PAGE_SIZE, requestedPage);
+        var items = mapper.findReplies(root.postId(), root.id(), viewer, pages.offset(), REPLY_PAGE_SIZE);
+        return new ReplyPage(root.id(), items, root.replies(), pages);
+    }
+
+    public PostComment requireTarget(long postId, long commentId) {
+        var target = mapper.findReplyTarget(postId, commentId, null);
+        if (target == null) {
+            throw new PageException(ErrorCode.COMMENT_NOT_FOUND);
+        }
+        return target;
+    }
+
+    private int lockAuthor(long postId, long commentId) {
+        Integer author = mapper.lockAuthor(postId, commentId);
+        if (author == null) {
+            throw new PageException(mapper.postExists(postId)
+                    ? ErrorCode.COMMENT_NOT_FOUND : ErrorCode.POST_NOT_FOUND);
+        }
+        return author;
+    }
+
+    private int localId(long accountId) {
+        Integer id = mapper.userId(Long.toString(accountId));
+        if (id == null) {
+            throw new PageException(ErrorCode.ACCOUNT_NOT_FOUND);
+        }
+        return id;
+    }
+
+    @Transactional
+    public long setLike(long postId, long commentId, long accountId, boolean liked) {
+        lockAuthor(postId, commentId);
+        int userId = localId(accountId);
+        if (liked) {
+            mapper.like(commentId, userId);
+        } else {
+            mapper.unlike(commentId, userId);
+        }
+        return mapper.countLikes(commentId);
+    }
+
+    @Transactional
+    public void delete(long postId, long commentId, long accountId) {
+        if (lockAuthor(postId, commentId) != localId(accountId)) {
+            throw new PageException(ErrorCode.COMMENT_FORBIDDEN);
+        }
+        mapper.markDeleted(commentId);
+        mapper.clearLikes(commentId);
+        mapper.decrementPostCount(postId);
     }
 
     public long countReceived(long accountId) {
@@ -76,6 +124,9 @@ public class PostCommentService {
     @Transactional
     public long add(long postId, long accountId, String body, Long replyToId, UUID submissionId) {
         String account = Long.toString(accountId);
+        if (replyToId != null) {
+            lockAuthor(postId, replyToId);
+        }
         Long id;
         try {
             id = mapper.insert(postId, account, body, System.currentTimeMillis(), replyToId, submissionId);
@@ -92,19 +143,16 @@ public class PostCommentService {
             if (!mapper.postExists(postId)) {
                 throw new PageException(ErrorCode.POST_NOT_FOUND);
             }
-            if (replyToId != null && mapper.findReplyTarget(postId, replyToId) == null) {
-                throw new PageException(ErrorCode.COMMENT_NOT_FOUND);
-            }
             throw new PageException(ErrorCode.ACCOUNT_NOT_FOUND);
         }
         mapper.incrementPostCount(postId);
         return id;
     }
 
-    public record CommentThread(PostComment root, List<PostComment> replies) {
+    public record ReplyPage(long rootId, List<PostComment> items, long total, PageWindow pages) {
     }
 
-    public record ThreadPage(List<CommentThread> threads, long total, PageWindow pages) {
+    public record ThreadPage(List<PostComment> roots, long total, PageWindow pages, ReplyPage expanded) {
     }
 
     public record ReceivedPage(List<PostComment> comments, long total, PageWindow pages) {

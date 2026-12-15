@@ -1,6 +1,7 @@
 package com._596.community.mapper;
 
 import com._596.community.dto.PostComment;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -13,7 +14,16 @@ import java.util.UUID;
 public interface PostCommentMapper {
     String COMMENT_QUERY = """
             SELECT c.ID, c.POST_ID, q.TITLE, author.NAME, c.BODY, c.CREATED_AT,
-                   c.REPLY_TO_ID, recipient.NAME AS REPLY_TO_NAME
+                   c.REPLY_TO_ID, recipient.NAME AS REPLY_TO_NAME, c.ROOT_ID, c.DELETED,
+                   author.AVATAR_URL, author.ID = q.CREATOR AS IS_OWNER,
+                   COALESCE(author.ACCOUNT_ID = #{accountId,jdbcType=VARCHAR}, FALSE) AS IS_MINE,
+                   (SELECT COUNT(*) FROM COMMENT_LIKE l WHERE l.COMMENT_ID = c.ID) AS LIKES,
+                   EXISTS(SELECT 1 FROM COMMENT_LIKE l JOIN "user" u ON l.USER_ID = u.ID
+                          WHERE l.COMMENT_ID = c.ID AND u.ACCOUNT_ID = #{accountId,jdbcType=VARCHAR}) AS LIKED,
+                   CASE WHEN c.ROOT_ID IS NULL THEN
+                       (SELECT COUNT(*) FROM POST_COMMENT r WHERE r.POST_ID = c.POST_ID
+                        AND r.ROOT_ID = c.ID AND NOT r.DELETED)
+                       ELSE 0 END AS REPLIES, COALESCE(target.DELETED, FALSE) AS TARGET_DELETED
             FROM POST_COMMENT c
             JOIN QUESTION q ON q.ID = c.POST_ID
             JOIN "user" author ON author.ID = c.AUTHOR_ID
@@ -21,62 +31,57 @@ public interface PostCommentMapper {
             LEFT JOIN "user" recipient ON recipient.ID = target.AUTHOR_ID
             """;
 
-    // 只统计别人对当前用户帖子的评论，排除作者自己的留言。
-    String RECEIVED_FILTER = """
-            FROM POST_COMMENT c
-            JOIN QUESTION q ON q.ID = c.POST_ID
-            JOIN "user" owner ON owner.ID = q.CREATOR
-            WHERE owner.ACCOUNT_ID = #{accountId} AND c.AUTHOR_ID <> q.CREATOR
+    // 删除楼层后，有效回复仍需要一个可见的入口。列表、总数、定位共用条件。
+    String ROOT_FILTER = """
+            WHERE c.POST_ID = #{postId} AND c.ROOT_ID IS NULL
+              AND (NOT c.DELETED OR EXISTS (SELECT 1 FROM POST_COMMENT r
+                   WHERE r.POST_ID = c.POST_ID AND r.ROOT_ID = c.ID AND NOT r.DELETED))
             """;
 
-    @Select("SELECT COUNT(*) FROM POST_COMMENT WHERE POST_ID = #{postId} AND REPLY_TO_ID IS NULL")
+    @Select("SELECT COUNT(*) FROM POST_COMMENT c " + ROOT_FILTER)
     long countRoots(@Param("postId") long postId);
 
-    // 先分页选出顶层评论，再递归读取这些讨论串中的全部回复。
-    @Select("""
-            WITH RECURSIVE thread_members (COMMENT_ID) AS (
-                SELECT ID FROM (
-                    SELECT ID FROM POST_COMMENT
-                    WHERE POST_ID = #{postId} AND REPLY_TO_ID IS NULL
-                    ORDER BY ID DESC OFFSET #{offset} ROWS FETCH NEXT #{limit} ROWS ONLY
-                ) roots
-                UNION ALL
-                SELECT child.ID FROM POST_COMMENT child
-                JOIN thread_members member ON child.REPLY_TO_ID = member.COMMENT_ID
-                WHERE child.POST_ID = #{postId}
-            )
-            """ + COMMENT_QUERY + """
-            JOIN thread_members member ON c.ID = member.COMMENT_ID
-            ORDER BY c.ID
+    @Select("SELECT COUNT(*) FROM POST_COMMENT c " + ROOT_FILTER + "AND c.ID > #{rootId}")
+    long countNewerRoots(@Param("postId") long postId, @Param("rootId") long rootId);
+
+    @Select(COMMENT_QUERY + ROOT_FILTER + """
+            ORDER BY c.ID DESC OFFSET #{offset} ROWS FETCH NEXT #{limit} ROWS ONLY
             """)
-    List<PostComment> findThreadPage(@Param("postId") long postId, @Param("offset") long offset,
-                                     @Param("limit") int limit);
+    List<PostComment> findRoots(@Param("postId") long postId, @Param("accountId") String accountId,
+                                @Param("offset") long offset, @Param("limit") int limit);
 
-    @Select("""
-            WITH RECURSIVE ancestors (COMMENT_ID, PARENT_ID) AS (
-                SELECT ID, REPLY_TO_ID FROM POST_COMMENT WHERE POST_ID = #{postId} AND ID = #{commentId}
-                UNION ALL
-                SELECT parent.ID, parent.REPLY_TO_ID FROM POST_COMMENT parent
-                JOIN ancestors child ON parent.ID = child.PARENT_ID
-                WHERE parent.POST_ID = #{postId}
-            )
-            SELECT (SELECT COUNT(*) FROM POST_COMMENT newer
-                    WHERE newer.POST_ID = #{postId} AND newer.REPLY_TO_ID IS NULL AND newer.ID > root.COMMENT_ID)
-            FROM ancestors root WHERE root.PARENT_ID IS NULL
+    @Select(COMMENT_QUERY + ROOT_FILTER + "AND c.ID = #{rootId}")
+    PostComment findRoot(@Param("postId") long postId, @Param("rootId") long rootId,
+                         @Param("accountId") String accountId);
+
+    String REPLY_FILTER = """
+            WHERE c.POST_ID = #{postId} AND c.ROOT_ID = #{rootId} AND NOT c.DELETED
+            """;
+
+    @Select("SELECT COUNT(*) FROM POST_COMMENT c " + REPLY_FILTER + "AND c.ID < #{focus}")
+    long countEarlierReplies(@Param("postId") long postId, @Param("rootId") long rootId, @Param("focus") long focus);
+
+    @Select(COMMENT_QUERY + REPLY_FILTER + """
+            ORDER BY c.ID OFFSET #{offset} ROWS FETCH NEXT #{limit} ROWS ONLY
             """)
-    Long countRootsBeforeComment(@Param("postId") long postId, @Param("commentId") long commentId);
+    List<PostComment> findReplies(@Param("postId") long postId, @Param("rootId") long rootId,
+                                  @Param("accountId") String accountId, @Param("offset") long offset,
+                                  @Param("limit") int limit);
 
-    @Select(COMMENT_QUERY + "WHERE c.POST_ID = #{postId} AND c.ID = #{commentId}")
-    PostComment findReplyTarget(@Param("postId") long postId, @Param("commentId") long commentId);
+    @Select(COMMENT_QUERY + "WHERE c.POST_ID = #{postId} AND c.ID = #{commentId} AND NOT c.DELETED")
+    PostComment findReplyTarget(@Param("postId") long postId, @Param("commentId") long commentId,
+                                @Param("accountId") String accountId);
 
-    @Select("SELECT COUNT(*) " + RECEIVED_FILTER)
+    String RECEIVED_FILTER = """
+            JOIN "user" owner ON owner.ID = q.CREATOR
+            WHERE owner.ACCOUNT_ID = #{accountId} AND c.AUTHOR_ID <> q.CREATOR AND NOT c.DELETED
+            """;
+
+    @Select("SELECT COUNT(*) FROM POST_COMMENT c JOIN QUESTION q ON q.ID = c.POST_ID " + RECEIVED_FILTER)
     long countReceived(@Param("accountId") String accountId);
 
-    @Select(COMMENT_QUERY + """
-            JOIN "user" owner ON owner.ID = q.CREATOR
-            WHERE owner.ACCOUNT_ID = #{accountId} AND c.AUTHOR_ID <> q.CREATOR
-            ORDER BY c.ID DESC
-            OFFSET #{offset} ROWS FETCH NEXT #{limit} ROWS ONLY
+    @Select(COMMENT_QUERY + RECEIVED_FILTER + """
+            ORDER BY c.ID DESC OFFSET #{offset} ROWS FETCH NEXT #{limit} ROWS ONLY
             """)
     List<PostComment> findReceived(@Param("accountId") String accountId, @Param("offset") long offset,
                                   @Param("limit") int limit);
@@ -84,14 +89,43 @@ public interface PostCommentMapper {
     @Select("SELECT EXISTS(SELECT 1 FROM QUESTION WHERE ID = #{postId})")
     boolean postExists(@Param("postId") long postId);
 
+    // 对同一条评论的点赞、删除和回复串行判断有效性。
+    @Select("""
+            SELECT AUTHOR_ID FROM POST_COMMENT
+            WHERE ID = #{commentId} AND POST_ID = #{postId} AND NOT DELETED FOR UPDATE
+            """)
+    Integer lockAuthor(@Param("postId") long postId, @Param("commentId") long commentId);
+
+    @Select("SELECT ID FROM \"user\" WHERE ACCOUNT_ID = #{accountId} ORDER BY ID FETCH FIRST ROW ONLY")
+    Integer userId(@Param("accountId") String accountId);
+
+    @Update("MERGE INTO COMMENT_LIKE (COMMENT_ID, USER_ID) KEY (COMMENT_ID, USER_ID) VALUES (#{id}, #{userId})")
+    void like(@Param("id") long id, @Param("userId") int userId);
+
+    @Delete("DELETE FROM COMMENT_LIKE WHERE COMMENT_ID = #{id} AND USER_ID = #{userId}")
+    void unlike(@Param("id") long id, @Param("userId") int userId);
+
+    @Select("SELECT COUNT(*) FROM COMMENT_LIKE WHERE COMMENT_ID = #{id}")
+    long countLikes(@Param("id") long id);
+
+    @Delete("DELETE FROM COMMENT_LIKE WHERE COMMENT_ID = #{id}")
+    void clearLikes(@Param("id") long id);
+
+    @Update("UPDATE POST_COMMENT SET DELETED = TRUE, BODY = '' WHERE ID = #{id}")
+    void markDeleted(@Param("id") long id);
+
+    @Update("UPDATE QUESTION SET COMMENT_COUNT = COMMENT_COUNT - 1 WHERE ID = #{postId} AND COMMENT_COUNT > 0")
+    void decrementPostCount(@Param("postId") long postId);
+
     // 写入回复时在同一条 SQL 中验证目标评论属于当前帖子。
     @Select(value = """
             SELECT ID FROM FINAL TABLE (
-            INSERT INTO POST_COMMENT (POST_ID, AUTHOR_ID, BODY, CREATED_AT, REPLY_TO_ID, SUBMISSION_ID)
-            SELECT q.ID, u.ID, #{body}, #{createdAt}, target.ID, #{submissionId,jdbcType=OTHER}
+            INSERT INTO POST_COMMENT (POST_ID, AUTHOR_ID, BODY, CREATED_AT, REPLY_TO_ID, SUBMISSION_ID, ROOT_ID)
+            SELECT q.ID, u.ID, #{body}, #{createdAt}, target.ID, #{submissionId,jdbcType=OTHER},
+                   COALESCE(target.ROOT_ID, target.ID)
             FROM QUESTION q
             JOIN "user" u ON u.ACCOUNT_ID = #{accountId}
-            LEFT JOIN POST_COMMENT target ON target.ID = #{replyToId,jdbcType=BIGINT} AND target.POST_ID = q.ID
+            LEFT JOIN POST_COMMENT target ON target.ID = #{replyToId,jdbcType=BIGINT} AND target.POST_ID = q.ID AND NOT target.DELETED
             WHERE q.ID = #{postId}
               AND (#{replyToId,jdbcType=BIGINT} IS NULL OR target.ID IS NOT NULL)
             ORDER BY u.ID FETCH FIRST 1 ROW ONLY
@@ -104,7 +138,7 @@ public interface PostCommentMapper {
     @Select("""
             SELECT c.ID FROM POST_COMMENT c JOIN "user" u ON u.ID = c.AUTHOR_ID
             WHERE u.ACCOUNT_ID = #{accountId} AND c.POST_ID = #{postId}
-              AND c.SUBMISSION_ID = #{submissionId} AND c.BODY = #{body}
+              AND NOT c.DELETED AND c.SUBMISSION_ID = #{submissionId} AND c.BODY = #{body}
               AND c.REPLY_TO_ID IS NOT DISTINCT FROM #{replyToId,jdbcType=BIGINT}
             """)
     Long findSubmission(@Param("postId") long postId, @Param("accountId") String accountId,

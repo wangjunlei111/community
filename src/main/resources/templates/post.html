@@ -6,15 +6,17 @@
     <title th:text="|${question.title} - 596游戏社区|">帖子 - 596游戏社区</title>
     <th:block th:replace="~{navigation :: assets}"></th:block>
     <link rel="stylesheet" th:href="@{/css/index-feed.css}">
+    <link rel="stylesheet" th:href="@{/css/comments.css}">
     <script defer th:src="@{/js/comment.js}"></script>
 </head>
 <body>
 <th:block th:replace="~{navigation :: navbar}"></th:block>
-<main class="community-main">
+<main class="community-main post-main">
     <section class="question-feed" aria-label="帖子正文和评论">
         <article th:replace="~{post-card :: card(${question})}"></article>
-        <section class="feed-card" id="comments" aria-labelledby="comments-title">
-            <h2 id="comments-title">评论</h2>
+        <section class="feed-card" id="comments" th:data-endpoint="@{/posts/{id}/comments(id=${question.id})}" aria-labelledby="comments-title">
+            <h2 id="comments-title">评论 <span class="discussion-total" th:text="${commentCount}"></span></h2>
+            <p id="discussion-status" role="status" aria-live="polite" th:data-login="@{/login/github}"></p>
             <form id="comment-form" th:if="${session.user != null}" th:action="@{/posts/{id}/comments(id=${question.id})}" method="post">
                 <p class="text-danger" role="alert" id="comment-error" th:data-login="@{/login/github}" th:text="${commentError}"></p>
                 <input type="hidden" name="submissionId" th:value="${submissionId}">
@@ -34,18 +36,29 @@
                        th:href="@{/posts/{id}(id=${question.id},commentPage=${discussion.pages.currentPage})} + '#comment-form'">取消回复</a>
                 </div>
             </form>
-            <a th:if="${session.user == null}" th:href="@{/login/github}">登录后发表评论</a>
+            <a class="community-login" th:if="${session.user == null}" th:href="@{/login/github}">登录后发表评论</a>
             <hr>
             <div id="comment-list" th:fragment="commentList" th:data-count="${commentCount}"
                  th:data-page="${discussion.pages.currentPage}" th:data-focus="${focus}" th:data-next="${submissionId}">
-                <p th:if="${#lists.isEmpty(discussion.threads)}">还没有评论。</p>
-                <article th:each="thread : ${discussion.threads}" class="comment-thread">
-                    <div th:replace="~{post-comment :: row(${thread.root}, ${postId})}"></div>
-                    <div class="comment-replies" th:unless="${#lists.isEmpty(thread.replies)}">
-                        <th:block th:each="reply : ${thread.replies}">
-                            <div th:replace="~{post-comment :: row(${reply}, ${postId})}"></div>
-                        </th:block>
-                    </div>
+                <p th:if="${#lists.isEmpty(discussion.roots)}">还没有评论。</p>
+                <article th:each="root : ${discussion.roots}" class="comment-thread"
+                         th:data-root="${root.id}"
+                         th:with="opened=${discussion.expanded != null and discussion.expanded.rootId == root.id}">
+                    <div th:replace="~{post-comment :: row(${root}, ${postId})}"></div>
+                    <th:block th:if="${root.replies > 0}">
+                        <button type="button" class="thread-toggle"
+                                th:attr="aria-expanded=${opened},aria-controls=|replies-${root.id}|"
+                                th:data-url="@{/posts/{id}/comments/{root}/replies(id=${postId},root=${root.id})}">
+                            <span class="toggle-text" th:text="${opened ? '收起' : '展开'}"></span>
+                            <span class="reply-total" th:text="|${root.replies} 条回复|"></span>
+                            <span class="glyphicon glyphicon-chevron-down" aria-hidden="true"></span>
+                        </button>
+                        <div class="reply-panel" th:id="|replies-${root.id}|" th:hidden="${!opened}">
+                            <th:block th:if="${opened}" th:with="replies=${discussion.expanded}">
+                                <div th:replace="~{post-comment :: replies}"></div>
+                            </th:block>
+                        </div>
+                    </th:block>
                 </article>
                 <nav th:replace="~{pagination :: links(@{/posts/{id}(id=${postId})} + '?commentPage=', '评论分页',
                         ${discussion.total}, ${discussion.pages.currentPage}, ${discussion.pages.totalPages},

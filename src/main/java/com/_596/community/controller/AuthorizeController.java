@@ -5,8 +5,7 @@ import com._596.community.dto.GithubUser;
 import com._596.community.generated.model.User;
 import com._596.community.mapper.UserMapper;
 import com._596.community.provider.GithubProvider;
-import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson.serializer.SerializerFeature;
+import com._596.community.interceptor.RequireLogin;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
@@ -43,8 +42,9 @@ public class AuthorizeController {
     private String redirectUri;
 
     @GetMapping("/login/github")
-    public String login(HttpSession session) {
-        String state = UUID.randomUUID().toString();
+    public String login(HttpSession session, @RequestParam(defaultValue = "false") boolean popup) {
+        // 弹窗标志与随机值一起校验，回调不接受外部跳转地址。
+        String state = (popup ? "popup-" : "") + UUID.randomUUID();
         synchronized (WebUtils.getSessionMutex(session)) {
             session.setAttribute(OAUTH_STATE, state);
         }
@@ -88,7 +88,9 @@ public class AuthorizeController {
             saveUserOnLogin(user);
             request.changeSessionId();
             session.setAttribute("user", user);
-            log.info("GitHub user: {}", JSON.toJSONString(user, SerializerFeature.WriteMapNullValue));
+            if (state.startsWith("popup-")) {
+                return "redirect:/login/complete";
+            }
         } catch (DataAccessException ex) {
             log.warn("Could not save GitHub user ({}).", ex.getClass().getSimpleName());
             redirectAttributes.addFlashAttribute("loginError", "用户信息保存失败，请重试。");
@@ -97,6 +99,12 @@ public class AuthorizeController {
             redirectAttributes.addFlashAttribute("loginError", "GitHub 登录失败，请重试。");
         }
         return "redirect:/";
+    }
+
+    @RequireLogin
+    @GetMapping("/login/complete")
+    public String complete() {
+        return "login-complete";
     }
 
     private synchronized void saveUserOnLogin(GithubUser githubUser) {

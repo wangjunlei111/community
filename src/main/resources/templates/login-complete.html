@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>登录成功 · 596 游戏社区</title>
+</head>
+<body>
+<p>登录成功，可以关闭此窗口并返回帖子。</p>
+<script>
+    // 只发出状态变化的信号，原页面会自行向服务器确认身份。
+    if ('BroadcastChannel' in window) {
+        const channel = new BroadcastChannel('community-auth');
+        channel.postMessage('signed-in');
+        channel.close();
+    } else {
+        localStorage.setItem('community-signed-in', String(Date.now()));
+    }
+    window.close();
+</script>
+</body>
+</html>
