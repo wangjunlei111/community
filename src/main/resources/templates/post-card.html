@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
 <body>
-<article class="feed-card" th:fragment="card(question)">
+<article class="feed-card" th:fragment="card(question)" th:classappend="${postId == null ? 'post-link-card' : null}">
     <header class="feed-author">
         <img th:if="${!#strings.isEmpty(question.avatarUrl)}" th:src="${question.avatarUrl}"
              class="feed-avatar" alt="" loading="lazy" referrerpolicy="no-referrer">
         <span th:if="${#strings.isEmpty(question.avatarUrl)}"
-              class="feed-avatar feed-avatar-placeholder" aria-hidden="true">人</span>
+              class="feed-avatar feed-avatar-placeholder" aria-hidden="true" th:text="${#strings.isEmpty(question.authorName) ? '玩' : #strings.substring(question.authorName,0,1)}">玩</span>
         <strong th:text="${#strings.isEmpty(question.authorName) ? '社区用户' : question.authorName}">作者</strong>
         <span class="feed-date" th:text="${question.publishedAt()}"></span>
         <span class="feed-date" th:if="${question.editedAt != null}">已编辑</span>

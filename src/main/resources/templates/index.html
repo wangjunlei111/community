@@ -11,32 +11,37 @@
 <body>
 <div class="alert alert-warning" role="alert" th:if="${loginError}" th:text="${loginError}"></div>
 <th:block th:replace="~{navigation :: navbar}"></th:block>
-<main class="community-main">
+<main class="community-main discovery">
     <section class="community-hero" aria-labelledby="community-title">
         <img class="community-hero-art" src="/images/gaming-banner.jpg" alt="" fetchpriority="high">
         <div class="community-hero-content">
-            <h1 id="community-title" th:text="${currentBoard == null ? '596 游戏社区' : currentBoard.name + ' 分区'}">596 游戏社区</h1>
-            <p th:if="${currentBoard == null}">聊游戏、分享攻略，晒出你的游戏截图。</p>
+            <h1 id="community-title" th:text="${currentBoard == null ? '发现游戏乐趣' : currentBoard.name + ' 分区'}">596 游戏社区</h1>
+            <p th:if="${currentBoard == null}">聊新游，找队友，分享攻略。</p>
             <p th:if="${currentBoard != null}" th:text="|${currentBoard.intro} · ${currentBoard.followers} 人关注|"></p>
             <div class="action-row" th:if="${session.user != null}">
-                <a class="feed-publish" th:href="@{/publish(tag=${currentBoard?.name})}">发布帖子</a>
+                <a class="feed-publish" th:href="@{/publish(tag=${currentBoard?.name})}">＋ 发布帖子</a>
                 <form th:if="${currentBoard != null}" method="post" th:action="@{/boards/{id}/follow(id=${boardId})}">
                     <input th:replace="~{navigation :: csrf}">
                     <input type="hidden" name="active" th:value="${!currentBoard.following}">
                     <button class="btn btn-default" th:text="${currentBoard.following ? '取消关注分区' : '关注分区'}"></button>
                 </form>
             </div>
-            <a class="feed-publish" th:if="${session.user == null}" href="/login/github">登录发帖</a>
+            <a class="feed-publish" th:if="${session.user == null}" href="/login/github">＋ 登录发帖</a>
         </div>
     </section>
 
 
-    <section class="question-feed" aria-label="帖子动态">
-        <nav class="feed-filters board-list" aria-label="游戏分区">
-            <a th:href="@{/}" th:attr="aria-current=${boardId == null ? 'page' : null}">全站</a>
-            <a th:each="b : ${boards}" th:href="@{/(board=${b.id})}" th:text="${b.name}"
-               th:attr="aria-current=${boardId == b.id ? 'page' : null}"></a>
+        <nav class="feed-sidebar board-list" aria-label="游戏分区">
+            <h2>游戏分区</h2>
+            <a th:href="@{/}" th:attr="aria-current=${boardId == null ? 'page' : null}"><span class="glyph glyphicon glyphicon-th-large"></span>全部分区</a>
+            <a th:each="b : ${boards}" th:href="@{/(board=${b.id})}"
+               th:attr="aria-current=${boardId == b.id ? 'page' : null}">
+                <span class="glyph" aria-hidden="true" th:text="${#strings.substring(b.name,0,1)}"></span>
+                <span th:text="${b.name}"></span>
+            </a>
         </nav>
+    <section class="question-feed" aria-label="帖子动态">
+        <header class="feed-sidebar feed-controls">
         <div class="feed-heading" th:data-keyword="${keyword}">
             <h2 th:text="${keyword.isEmpty() ? (activeTag.isEmpty() ? '社区讨论' : activeTag) : '搜索「' + keyword + '」'}"></h2>
             <div class="action-row">
@@ -52,6 +57,7 @@
                th:text="${tag.name}" th:attr="aria-current=${selectedTags.contains(tag.name) ? 'page' : null}">标签</a>
         </nav>
 
+        </header>
         <th:block th:each="question : ${questions}">
             <article th:replace="~{post-card :: card(${question})}"></article>
         </th:block>
@@ -67,23 +73,26 @@
         </th:block>
     </section>
 
-    <aside class="feed-sidebar" aria-label="热门标签">
-        <h2>24 小时热门</h2>
-        <p class="sidebar-empty" th:if="${#lists.isEmpty(trending)}">过去一天暂无新帖。</p>
+    <aside class="discovery-side" aria-label="社区排行">
+        <section class="feed-sidebar" th:unless="${#lists.isEmpty(trending)}">
+        <h2><span class="glyphicon glyphicon-fire" aria-hidden="true"></span> <span th:text="${older ? '热门讨论' : '24 小时热门'}"></span></h2>
         <ol class="ranking">
             <li th:each="item : ${trending}"><a th:href="@{/posts/{id}(id=${item.id})}" th:text="${item.title}"></a></li>
         </ol>
-        <h2>热门标签</h2>
+        </section>
+        <section class="feed-sidebar">
+        <h2><span class="hash">#</span> 热门标签</h2>
         <p class="sidebar-empty" th:if="${#lists.isEmpty(popularTags)}">发帖时加上游戏名或主题标签，方便大家找到同类讨论。</p>
         <ul class="sidebar-tags">
             <li th:each="tag : ${popularTags}">
                 <a th:href="@{/(board=${boardId},q=${keyword},sort=${sort},tag=${@tagService.toggle(activeTag, tag.name)})}">
                     <span class="sidebar-tag-icon" aria-hidden="true">#</span>
                     <span class="sidebar-tag-name" th:text="${tag.name}">标签</span>
-                    <span class="sidebar-tag-count" th:text="${tag.questionCount + ' 篇帖子'}"></span>
+                    <span class="sidebar-tag-count" th:text="${tag.questionCount + ' 篇'}"></span>
                 </a>
             </li>
         </ul>
+        </section>
     </aside>
 </main>
 </body>

@@ -112,6 +112,10 @@ public class QuestionService {
         return listPosts(new FeedFilter(selected, keyword.strip(), board, sort, null, null, 0), page);
     }
 
+    public List<QuestionFeedItem> popular(Long board) {
+        return questionMapper.findRecent(new FeedFilter(List.of(), "", board, "hot", null, null, 0), 0, 5);
+    }
+
     public List<QuestionFeedItem> trending(Long board) {
         long cutoff = System.currentTimeMillis() - 86_400_000L;
         return questionMapper.findRecent(new FeedFilter(List.of(), "", board, "hot", null, null, cutoff), 0, 5);

@@ -35,7 +35,11 @@ public class IndexController {
         var result = questionService.search(tag, q, board, sort, page);
         model.addAttribute("boards", boards);
         model.addAttribute("boardId", board);
-        model.addAttribute("trending", questionService.trending(board));
+        var trending = questionService.trending(board);
+        // 冷清的分区仍可浏览往期热帖，筛选时不混入无关结果。
+        boolean older = trending.isEmpty() && q.isBlank() && tag.isBlank() && sort.equals("new");
+        model.addAttribute("older", older);
+        model.addAttribute("trending", older ? questionService.popular(board) : trending);
         model.addAttribute("keyword", q.strip());
         model.addAttribute("sort", sort);
         model.addAttribute("questions", result.questions());

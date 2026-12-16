@@ -5,13 +5,14 @@
         <link rel="stylesheet" th:href="@{/css/bootstrap.min.css}">
         <link rel="stylesheet" th:href="@{/css/bootstrap-theme.min.css}">
         <link rel="stylesheet" th:href="@{/css/community-extra.css}">
+        <link rel="stylesheet" th:href="@{/css/theme.css}">
         <script th:src="@{/js/jquery.min.js}" defer></script>
         <script th:src="@{/js/bootstrap.min.js}" defer></script>
         <script defer th:src="@{/js/notifications.js}"></script>
     </th:block>
 </head>
 <body>
-<nav th:fragment="navbar" class="navbar navbar-default" aria-label="主导航">
+<nav th:fragment="navbar" class="navbar navbar-default site-header" aria-label="主导航">
     <div class="container-fluid">
         <div class="navbar-header">
             <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#community-nav-links" aria-controls="community-nav-links" aria-expanded="false">
@@ -20,7 +21,14 @@
                 <span class="icon-bar"></span>
                 <span class="icon-bar"></span>
             </button>
-            <a class="navbar-brand" th:href="@{/}">596游戏社区</a>
+            <a class="navbar-brand" th:href="@{/}">
+                <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true">
+                    <rect width="40" height="40" rx="12" fill="#5356ee"/>
+                    <path fill="white" d="M13 11h14q5 0 6 9l1 7q-1 6-6 2l-4-4h-8l-4 4q-5 4-6-2l1-7q1-9 6-9"/>
+                    <path d="M11 18.5h7m-3.5-3.5v7" fill="none" stroke="#5356ee" stroke-width="2.4" stroke-linecap="round"/>
+                    <circle cx="24" cy="20" r="1.65" fill="#5356ee"/><circle cx="28" cy="16.5" r="1.65" fill="#5356ee"/>
+                </svg>
+                <span>596 游戏社区</span></a>
         </div>
 
         <div class="collapse navbar-collapse" id="community-nav-links">
@@ -29,13 +37,13 @@
                 <input th:if="${!#strings.isEmpty(activeTag)}" type="hidden" name="tag" th:value="${activeTag}">
                 <input th:if="${sort != null}" type="hidden" name="sort" th:value="${sort}">
                 <div class="form-group">
-                    <input type="search" name="q" maxlength="100" th:value="${keyword}" class="form-control" aria-label="搜索帖子" placeholder="今天也来搜点什么吧">
+                    <input type="search" name="q" maxlength="100" th:value="${keyword}" class="form-control" aria-label="搜索帖子" placeholder="搜索帖子、攻略和游戏">
                 </div>
-                <button type="submit" class="btn btn-default">搜索</button>
+                <button type="submit" class="btn btn-default" aria-label="搜索"><span class="glyphicon glyphicon-search"></span></button>
             </form>
             <ul class="nav navbar-nav navbar-right">
-                <li th:if="${session.user != null}"><a th:href="@{/publish}">发布</a></li>
-                <li th:if="${session.user == null}"><a class="community-login" th:href="@{/login/github}">登录</a></li>
+                <li th:if="${session.user != null}"><a th:href="@{/publish}" class="nav-cta">＋ 发帖</a></li>
+                <li th:if="${session.user == null}"><a class="community-login nav-cta" th:href="@{/login/github}">登录</a></li>
                 <li th:if="${session.user != null}">
                     <a th:href="@{/notifications}"><span class="glyphicon glyphicon-bell" aria-hidden="true"></span> 消息
                         <span class="badge" id="unread" th:data-url="@{/notifications/unread}" aria-live="polite"></span>
