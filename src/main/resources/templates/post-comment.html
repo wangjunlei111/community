@@ -3,7 +3,7 @@
 <body>
 <div class="comment-item" th:fragment="row(comment, postId)" th:id="|comment-${comment.id}|"
      th:data-id="${comment.id}">
-    <p class="deleted-comment" th:if="${comment.deleted}">该评论已由作者删除</p>
+    <p class="deleted-comment" th:if="${comment.deleted}"><span th:text="${comment.moderated ? '该评论已由管理员下架' : '该评论已由作者删除'}"></span></p>
     <th:block th:unless="${comment.deleted}">
         <header class="feed-author">
             <img th:if="${!#strings.isEmpty(comment.avatarUrl)}" th:src="${comment.avatarUrl}"
@@ -22,6 +22,18 @@
                th:text="|回复 @${#strings.isEmpty(comment.replyToName) ? '社区用户' : comment.replyToName}|"></a>
         </p>
         <p class="feed-body" th:text="${comment.body}"></p>
+        <small class="feed-date" th:if="${comment.editedAt != null}">已编辑</small>
+        <details class="compact-form" th:if="${comment.mine}">
+            <summary>编辑评论</summary>
+            <form method="post" th:action="@{/posts/{id}/comments/{cid}/edit(id=${postId},cid=${comment.id})}">
+                <input th:replace="~{navigation :: csrf}">
+                <textarea class="form-control" rows="3" name="body" maxlength="2000" required th:text="${comment.body}"></textarea>
+                <button class="btn btn-primary btn-sm">保存评论</button>
+            </form>
+        </details>
+        <th:block th:if="${session.user != null and !comment.mine}">
+            <details th:replace="~{navigation :: report(${postId},${comment.id})}"></details>
+        </th:block>
         <div class="comment-actions">
             <button type="button" class="comment-like" th:attr="aria-pressed=${comment.liked}"
                     th:aria-label="${comment.liked ? '取消点赞' : '点赞'}">

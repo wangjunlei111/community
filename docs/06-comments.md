@@ -137,4 +137,6 @@ body         八点见？
 | 按钮、片段、页面行为 | [post.html](../src/main/resources/templates/post.html) · [post-comment.html](../src/main/resources/templates/post-comment.html) · [comment.js](../src/main/resources/static/js/comment.js) · [comments.css](../src/main/resources/static/css/comments.css) |
 | 跨页和权限测试 | [DiscussionTests](../src/test/java/com/_596/community/DiscussionTests.java) |
 
+评论提交和点赞还会在同一事务中写入通知。收件人判断、撤回和已读跳转见[第十章](10-community.md)。
+
 [返回目录](README.md)　·　[下一章 · 阅读量与异常处理 →](07-views-errors.md)

@@ -13,7 +13,35 @@
 <th:block th:replace="~{navigation :: navbar}"></th:block>
 <main class="community-main post-main">
     <section class="question-feed" aria-label="帖子正文和评论">
+        <div th:if="${reported}" class="alert alert-success" role="status">举报已提交，请等待管理员处理。</div>
         <article th:replace="~{post-card :: card(${question})}"></article>
+        <section class="feed-card" id="team" th:if="${team != null}">
+            <h3 th:text="|${team.game} · ${team.state()}|"></h3>
+            <p th:text="|${team.members} / ${team.capacity} 人 · ${#temporals.format(team.startsAt, 'yyyy-MM-dd HH:mm')} · 段位要求 ${team.rankRequirement}|"></p>
+            <a th:if="${session.user == null and team.open()}" th:href="@{/login/github}">登录后申请加入</a>
+            <th:block th:if="${session.user != null}">
+                <form th:if="${!canEdit and team.open() and applications.isEmpty()}" method="post"
+                      th:action="@{/posts/{id}/team/apply(id=${postId})}">
+                    <input th:replace="~{navigation :: csrf}">
+                    <button class="btn btn-primary">申请加入</button>
+                </form>
+                <form th:if="${canEdit and team.open()}" method="post" th:action="@{/posts/{id}/team/close(id=${postId})}">
+                    <input th:replace="~{navigation :: csrf}">
+                    <button class="btn btn-default">结束招募</button>
+                </form>
+                <div class="action-row" th:each="app : ${applications}">
+                    <strong th:text="${app.name}"></strong>
+                    <span th:text="${!team.open() and app.status == 'pending' ? '招募已结束' : app.label()}"></span>
+                    <form th:if="${canEdit and team.open() and app.status == 'pending'}" method="post"
+                          th:action="@{/posts/{id}/team/decide(id=${postId})}">
+                        <input th:replace="~{navigation :: csrf}">
+                        <input type="hidden" name="applicant" th:value="${app.userId}">
+                        <button class="btn btn-primary btn-sm" name="accept" value="true">同意</button>
+                        <button class="btn btn-default btn-sm" name="accept" value="false">拒绝</button>
+                    </form>
+                </div>
+            </th:block>
+        </section>
         <section class="feed-card" id="comments" th:data-endpoint="@{/posts/{id}/comments(id=${question.id})}" aria-labelledby="comments-title">
             <h2 id="comments-title">评论 <span class="discussion-total" th:text="${commentCount}"></span></h2>
             <p id="discussion-status" role="status" aria-live="polite" th:data-login="@{/login/github}"></p>
@@ -66,6 +94,10 @@
             </div>
         </section>
     </section>
+    <aside th:unless="${#lists.isEmpty(related)}" class="feed-card related">
+        <h4>相关讨论</h4>
+        <a th:each="item : ${related}" th:href="@{/posts/{id}(id=${item.id})}" th:text="${item.title}"></a>
+    </aside>
 </main>
 </body>
 </html>

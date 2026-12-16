@@ -23,6 +23,18 @@
                 <span>回复我的评论</span>
                 <span class="badge" th:aria-label="|${replyCount} 条评论|" th:text="${replyCount}">0</span>
             </a>
+            <a th:href="@{/profile/comments}" th:attr="aria-current=${section == 'comments' ? 'page' : null}">
+                <span class="glyphicon glyphicon-pencil"></span><span>我的评论</span>
+            </a>
+            <a th:href="@{/profile/favorites}" th:attr="aria-current=${section == 'favorites' ? 'page' : null}">
+                <span class="glyphicon glyphicon-star"></span><span>我的收藏</span>
+            </a>
+            <a th:href="@{/profile/following}" th:attr="aria-current=${section == 'following' ? 'page' : null}">
+                <span class="glyphicon glyphicon-eye-open"></span><span>我的关注</span>
+            </a>
+            <a th:href="@{/profile/drafts}" th:attr="aria-current=${section == 'drafts' ? 'page' : null}">
+                <span class="glyphicon glyphicon-file"></span><span>我的草稿</span>
+            </a>
             <a th:href="@{/profile/details}" th:attr="aria-current=${section == 'details' ? 'page' : null}">
                 <span class="glyphicon glyphicon-user" aria-hidden="true"></span>
                 <span>个人资料</span>
@@ -35,22 +47,41 @@
             <h1 id="profile-title" th:text="${profileTitle}">我的帖子</h1>
         </div>
 
-        <th:block th:if="${section == 'questions'}">
+        <div class="feed-filters" th:if="${!#lists.isEmpty(followedBoards)}">
+            <strong>已关注分区</strong>
+            <a th:each="b : ${followedBoards}" th:href="@{/(board=${b.id})}" th:text="${b.name}"></a>
+        </div>
+        <th:block th:if="${drafts != null}">
+            <p class="feed-card" th:if="${draftCount == 0}">暂时没有草稿。</p>
+            <article class="feed-card" th:each="draft : ${drafts}">
+                <h3><a th:href="@{/publish(draft=${draft.id})}" th:text="${draft.title.isBlank() ? '未命名草稿' : draft.title}"></a></h3>
+                <p th:text="${draft.description}"></p>
+                <form class="action-row" th:action="@{/drafts/{id}/delete(id=${draft.id})}" method="post"
+                      onsubmit="return confirm('确认删除这份草稿？')">
+                    <input th:replace="~{navigation :: csrf}">
+                    <time th:text="${#temporals.format(draft.modified, 'yyyy-MM-dd HH:mm')}"></time>
+                    <button class="btn btn-default btn-sm">删除草稿</button>
+                </form>
+            </article>
+            <nav th:replace="~{pagination :: links(@{/profile/drafts} + '?page=', '草稿分页',
+                    ${draftCount}, ${pages.currentPage}, ${pages.totalPages}, ${pages.numbers}, '', '份')}"></nav>
+        </th:block>
+        <th:block th:if="${posts != null}">
             <th:block th:each="question : ${posts.questions}">
                 <article th:replace="~{post-card :: card(${question})}"></article>
             </th:block>
             <div class="feed-card feed-empty" th:if="${#lists.isEmpty(posts.questions)}">
-                <p>你还没有发布帖子。</p>
+                <p>这里还没有帖子。</p>
                 <a th:href="@{/publish}">发布帖子</a>
             </div>
 
-            <nav th:replace="~{pagination :: links(@{/profile/questions} + '?page=', '我的帖子分页',
+            <nav th:replace="~{pagination :: links(@{/profile/{tab}(tab=${section})} + '?page=', ${profileTitle + '分页'},
                     ${posts.totalPosts}, ${posts.currentPage}, ${posts.totalPages}, ${posts.pageNumbers}, '', '篇')}"></nav>
         </th:block>
 
-        <th:block th:if="${section == 'replies'}">
+        <th:block th:if="${replies != null}">
             <div class="feed-card feed-empty" th:if="${#lists.isEmpty(replies.comments)}">
-                <p>还没有其他用户评论你的帖子。</p>
+                <p>暂无评论。</p>
             </div>
             <article class="feed-card" th:each="comment : ${replies.comments}">
                 <div class="feed-author">
@@ -61,7 +92,7 @@
                        th:text="${comment.postTitle}">帖子标题</a></h3>
                 <p class="feed-body" th:text="${comment.body}"></p>
             </article>
-            <nav th:replace="~{pagination :: links(@{/profile/replies} + '?page=', '回复分页',
+            <nav th:replace="~{pagination :: links(@{/profile/{tab}(tab=${section})} + '?page=', '回复分页',
                     ${replies.total}, ${replies.pages.currentPage}, ${replies.pages.totalPages}, ${replies.pages.numbers}, '', '条')}"></nav>
         </th:block>
 
@@ -78,6 +109,15 @@
                 <dt>简介</dt>
                 <dd th:text="${#strings.isEmpty(user.bio) ? '还没有添加简介' : user.bio}"></dd>
             </dl>
+            <form method="post" th:action="@{/profile/details}">
+                <input th:replace="~{navigation :: csrf}">
+                <label for="nickname">社区名称</label>
+                <input class="form-control" id="nickname" name="name" required maxlength="50" th:value="${user.displayName}">
+                <label for="bio">个人简介</label>
+                <textarea class="form-control" rows="4" id="bio" name="bio" maxlength="500" th:text="${user.bio}"></textarea>
+                <p class="help-block">保存后，名称和简介将沿用社区设置。头像仍使用 GitHub 头像。</p>
+                <button class="btn btn-primary">保存资料</button>
+            </form>
         </div>
     </section>
 </main>

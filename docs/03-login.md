@@ -46,7 +46,7 @@ sequenceDiagram
 2. `callback` 用 `getSession(false)` 找原会话。`consumeOAuthState` 在匹配时删除旧值，防止同一回调反复使用。代码只保存一个待验证 state，在两个标签页相继发起登录，较早那次可能失效。
 3. `getAccessToken` 用 FormBody 把客户端信息、授权码和回调地址从后端发给 GitHub。交换授权码的客户端关闭连接失败自动重试。不要通过刷新带旧 code 的回调地址测试登录。
 4. `getUser` 带 Bearer 令牌读取用户。`executeJson` 是 GithubProvider 自己写的泛型辅助方法。它检查 HTTP 状态、解析响应并通过 try-with-resources 关闭 Response。解析令牌用 JSONObject，读取用户用 GithubUser.class。
-5. `saveUserOnLogin` 将 GitHub ID 转成字符串保存。UserMapper.saveOnLogin 根据 ACCOUNT_ID 匹配，已有用户更新姓名、简介、头像和修改时间，保留原本的主键和创建时间。首次插入才生成新用户行。
+5. `saveUserOnLogin` 将 GitHub ID 转成字符串保存。UserMapper.saveOnLogin 根据 ACCOUNT_ID 匹配，已有用户更新头像和修改时间，尚未设置本地资料时同步姓名和简介，保留原本的主键和创建时间。首次插入才生成新用户行。
 6. 资料写入成功才调用 `changeSessionId()` 并执行 `session.setAttribute("user", user)`。后续模板通过 `session.user` 访问它。登录失败使用 Flash 属性把提示带到重定向后的首页。
 
 ## 3. 为什么头像有值，姓名和简介可能为空
@@ -80,7 +80,7 @@ sequenceDiagram
 
 ## 5. 拦截器如何知道哪些页面需要登录
 
-WebConfig 注册 SessionInterceptor。请求匹配到处理器后，`preHandle` 先检查它是不是 HandlerMethod，再看方法或类有没有 `@RequireLogin`。
+WebConfig 注册 SessionInterceptor。请求匹配到处理器后，`preHandle` 先检查它是不是 HandlerMethod，再看方法或类有没有 `@RequireLogin`。新增的 `@CommunityAction` 还要求 POST 和有效的 actionToken。已有登录会话会重新核实封禁状态，详见[账号与权限](13-moderation.md)。
 
 静态资源处理器和未标注的公开页面会放行。个人中心在类上标注，发布和编辑在具体方法上标注，配图读取仍然公开。
 
@@ -103,14 +103,14 @@ WebConfig 注册 SessionInterceptor。请求匹配到处理器后，`preHandle` 
 4. 原页收到消息后以当前 Cookie 重新请求帖子，带 `refreshSession=true`，不增加阅读量。根据服务端 HTML 更新导航、作者编辑权限、评论表单令牌和列表。新会话身份以服务端为准。
 5. 恢复草稿、直接回复对象与上一份提交编号，等待用户确认并点击发送。不会自动重发先前失败的请求，切换账号后也应先核对导航栏身份。
 
-草稿只保存在当前页面，主动取消回复会清空。不要在授权过程中手动刷新原帖。若会话过期后看到表单令牌失效提示，可使用「更新登录状态」。
+未发送的评论只保存在当前页面，主动取消回复会清空。不要在授权过程中手动刷新原帖。若会话过期后看到表单令牌失效提示，可使用「更新登录状态」。
 
 ## 7. 常见现象怎么定位
 
 - 没有返回原来的会话。检查登录与回调是否混用了 localhost 和 127.0.0.1，查看浏览器 Network 中回调是否带回同一站点的 Cookie。
 - `bad_verification_code`。从首页重新登录，检查是否重复兑换同一个 code，确认回调地址和应用配置匹配。
 - `SocketTimeoutException`。在 Provider 的两个调用处分别打断点，区分换令牌超时与读取用户超时。不要把授权码或令牌粘贴到公共日志。
-- 想测试访客。用无痕窗口，或在浏览器开发者工具的站点存储中移除本站 SESSION 后刷新。此操作只让该浏览器失去关联，服务器端会话可继续存在直到失效。
+- 想测试访客。可以直接从右上角退出登录，也可以用无痕窗口，或在浏览器开发者工具的站点存储中移除本站 SESSION 后刷新。此操作只让该浏览器失去关联，服务器端会话可继续存在直到失效。
 
 ## 源码索引
 

@@ -10,28 +10,75 @@
         <strong th:text="${#strings.isEmpty(question.authorName) ? '社区用户' : question.authorName}">作者</strong>
         <span class="feed-date" th:text="${question.publishedAt()}"></span>
         <span class="feed-date" th:if="${question.editedAt != null}">已编辑</span>
-        <a class="btn btn-default btn-xs" th:if="${canEdit}"
+        <a class="btn btn-default btn-xs" th:if="${canEdit == true or section == 'questions'}"
            th:href="@{/posts/{id}/edit(id=${question.id})}">编辑</a>
     </header>
+    <span class="label label-primary" th:if="${question.pinned}">置顶</span>
+    <span class="label label-warning" th:if="${question.featured}">精华</span>
+    <span class="label label-success" th:if="${question.recruitment}">组队</span>
     <h3><a th:href="@{/posts/{id}(id=${question.id})}" th:text="${question.title}">帖子标题</a></h3>
+    <th:block th:if="${question.markdown}">
+        <div class="markdown-body" th:if="${postId != null}" th:with="safeBody=${@markdownService.html(question.description)}" th:utext="${safeBody}"></div>
+        <p class="feed-body" th:if="${postId == null}" th:text="${@markdownService.excerpt(question.description, keyword)}"></p>
+    </th:block>
+    <th:block th:unless="${question.markdown}">
     <p class="feed-body" th:if="${#strings.length(question.description) le 260}"
        th:text="${question.description}"></p>
     <details class="feed-details" th:if="${#strings.length(question.description) gt 260}">
         <summary th:text="${#strings.abbreviate(question.description, 260)}"></summary>
         <p class="feed-body" th:text="${question.description}"></p>
     </details>
+    </th:block>
     <a class="feed-image-link" th:if="${question.hasImage}" th:href="@{/posts/{id}/image(id=${question.id})}">
         <img class="feed-image" th:src="@{/posts/{id}/image(id=${question.id})}" alt="帖子配图" loading="lazy">
     </a>
+    <div class="gallery" th:if="${question.extraImages > 0}">
+        <a th:each="slot : ${#numbers.sequence(2,question.extraImages+1)}"
+           th:href="@{/posts/{id}/image(id=${question.id},slot=${slot})}">
+            <img th:src="@{/posts/{id}/image(id=${question.id},slot=${slot})}" th:alt="|配图 ${slot}|" loading="lazy">
+        </a>
+    </div>
     <footer class="feed-meta">
-        <a class="feed-tag" th:if="${!#strings.isEmpty(question.tag)}"
-           th:href="@{/(tag=${question.tag})}" th:text="${question.tag}">标签</a>
+        <a class="feed-tag" th:each="label : ${@tagService.split(question.tag)}"
+           th:href="@{/(tag=${label})}" th:text="${label}">标签</a>
         <div class="feed-counts">
             <span class="post-comment-count" th:text="${question.commentCount + ' 评论'}"></span>
             <span th:text="|${detailViewCount == null ? question.viewCount : detailViewCount} 阅读|"></span>
+            <span th:text="${question.likes + ' 赞'}"></span>
+            <span th:text="${question.favorites + ' 收藏'}"></span>
             <span th:text="${question.followCount + ' 关注'}"></span>
         </div>
     </footer>
+    <div class="action-row" id="actions" th:if="${postId != null and session.user != null}">
+        <form th:each="kind : ${ {'like','favorite','follow'} }" method="post"
+              th:action="@{/posts/{id}/actions/{kind}(id=${postId},kind=${kind})}"
+              th:with="on=${selected.contains(kind)},label=${kind == 'like' ? '点赞' : (kind == 'favorite' ? '收藏' : '关注')}">
+            <input th:replace="~{navigation :: csrf}">
+            <input type="hidden" name="active" th:value="${!on}">
+            <button class="btn btn-sm" th:classappend="${on ? 'btn-primary' : 'btn-default'}"
+                    th:text="${on ? '取消' + label : label}"></button>
+        </form>
+        <th:block th:unless="${canEdit}">
+            <details th:replace="~{navigation :: report(${postId},${null})}"></details>
+        </th:block>
+        <th:block th:if="${isAdmin}">
+            <form method="post" th:action="@{/admin/posts/{id}/pin(id=${postId})}">
+                <input th:replace="~{navigation :: csrf}">
+                <button class="btn btn-default btn-sm" name="active" th:value="${!question.pinned}"
+                        th:text="${question.pinned ? '取消置顶' : '置顶'}"></button>
+            </form>
+            <form method="post" th:action="@{/admin/posts/{id}/feature(id=${postId})}">
+                <input th:replace="~{navigation :: csrf}">
+                <button class="btn btn-default btn-sm" name="active" th:value="${!question.featured}"
+                        th:text="${question.featured ? '取消加精' : '加精'}"></button>
+            </form>
+        </th:block>
+        <form th:if="${canEdit or isAdmin}" method="post" th:action="@{/posts/{id}/delete(id=${postId})}"
+              onsubmit="return confirm('确认删除整篇帖子？评论和配图也将隐藏。')">
+            <input th:replace="~{navigation :: csrf}">
+            <button class="btn btn-sm btn-danger">删除帖子</button>
+        </form>
+    </div>
 </article>
 </body>
 </html>

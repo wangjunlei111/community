@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>消息中心 - 596游戏社区</title>
+    <th:block th:replace="~{navigation :: assets}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/index-feed.css}">
+</head>
+<body>
+<nav th:replace="~{navigation :: navbar}"></nav>
+<main class="container inbox">
+    <form method="post" th:action="@{/notifications/read-all}" class="pull-right">
+        <input type="hidden" name="token" th:value="${token}">
+        <button class="btn btn-default">全部已读</button>
+    </form>
+    <h2>消息中心</h2>
+    <nav class="feed-filters" aria-label="消息类型">
+        <a th:href="@{/notifications}" th:attr="aria-current=${kind == 'all' ? 'page' : null}">全部</a>
+        <a th:href="@{/notifications(kind='reply')}" th:attr="aria-current=${kind == 'reply' ? 'page' : null}">回复</a>
+        <a th:href="@{/notifications(kind='like')}" th:attr="aria-current=${kind == 'like' ? 'page' : null}">点赞</a>
+        <a th:href="@{/notifications(kind='follow')}" th:attr="aria-current=${kind == 'follow' ? 'page' : null}">关注</a>
+        <a th:href="@{/notifications(kind='team')}" th:attr="aria-current=${kind == 'team' ? 'page' : null}">组队</a>
+    </nav>
+    <p class="feed-card" th:if="${total == 0}">暂无消息</p>
+    <form th:each="item : ${items}" method="post" th:action="@{/notifications/{id}/open(id=${item.id})}">
+        <input type="hidden" name="token" th:value="${token}">
+        <button class="feed-card notice">
+            <span class="label label-primary" th:unless="${item.seen}">未读</span>
+            <strong th:text="${item.actor}"></strong>
+            <span th:text="${item.message()}"></span>
+            <span th:text="|《${item.title}》|"></span>
+            <time class="feed-date" th:text="${#temporals.format(item.created, 'yyyy-MM-dd HH:mm')}"></time>
+            <span class="feed-body" th:text="${item.excerpt}"></span>
+        </button>
+    </form>
+    <nav th:replace="~{pagination :: links(@{/notifications(kind=${kind})} + '&amp;page=', '消息分页',
+        ${total}, ${pages.currentPage}, ${pages.totalPages}, ${pages.numbers}, '', '条')}"></nav>
+</main>
+</body>
+</html>

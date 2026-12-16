@@ -4,8 +4,10 @@
     <th:block th:fragment="assets">
         <link rel="stylesheet" th:href="@{/css/bootstrap.min.css}">
         <link rel="stylesheet" th:href="@{/css/bootstrap-theme.min.css}">
+        <link rel="stylesheet" th:href="@{/css/community-extra.css}">
         <script th:src="@{/js/jquery.min.js}" defer></script>
         <script th:src="@{/js/bootstrap.min.js}" defer></script>
+        <script defer th:src="@{/js/notifications.js}"></script>
     </th:block>
 </head>
 <body>
@@ -22,27 +24,55 @@
         </div>
 
         <div class="collapse navbar-collapse" id="community-nav-links">
-            <form class="navbar-form navbar-left" role="search">
+            <form class="navbar-form navbar-left" role="search" method="get" th:action="@{/}">
+                <input th:if="${boardId != null}" type="hidden" name="board" th:value="${boardId}">
+                <input th:if="${!#strings.isEmpty(activeTag)}" type="hidden" name="tag" th:value="${activeTag}">
+                <input th:if="${sort != null}" type="hidden" name="sort" th:value="${sort}">
                 <div class="form-group">
-                    <input type="text" class="form-control" aria-label="搜索帖子" placeholder="今天也来搜点什么吧">
+                    <input type="search" name="q" maxlength="100" th:value="${keyword}" class="form-control" aria-label="搜索帖子" placeholder="今天也来搜点什么吧">
                 </div>
                 <button type="submit" class="btn btn-default">搜索</button>
             </form>
             <ul class="nav navbar-nav navbar-right">
                 <li th:if="${session.user != null}"><a th:href="@{/publish}">发布</a></li>
                 <li th:if="${session.user == null}"><a class="community-login" th:href="@{/login/github}">登录</a></li>
+                <li th:if="${session.user != null}">
+                    <a th:href="@{/notifications}"><span class="glyphicon glyphicon-bell" aria-hidden="true"></span> 消息
+                        <span class="badge" id="unread" th:data-url="@{/notifications/unread}" aria-live="polite"></span>
+                    </a>
+                </li>
                 <li class="dropdown" th:if="${session.user != null}">
                     <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false"><span th:text="${session.user.displayName}">我</span> <span class="caret"></span></a>
                     <!-- 入口和顺序与个人中心侧栏一致，回复入口直接打开收到的评论。 -->
                     <ul class="dropdown-menu">
                         <li><a th:href="@{/profile/questions}">我的帖子</a></li>
                         <li><a th:href="@{/profile/replies}">回复我的评论</a></li>
+                        <li><a th:href="@{/profile/comments}">我的评论</a></li>
+                        <li><a th:href="@{/profile/favorites}">我的收藏</a></li>
+                        <li><a th:href="@{/profile/following}">我的关注</a></li>
+                        <li><a th:href="@{/profile/drafts}">我的草稿</a></li>
                         <li><a th:href="@{/profile/details}">个人资料</a></li>
+                        <li th:if="${isAdmin}"><a th:href="@{/admin}">社区管理</a></li>
+                        <li class="divider"></li>
+                        <li><form th:action="@{/logout}" method="post">
+                            <input th:replace="~{navigation :: csrf}">
+                            <button class="btn btn-link">退出登录</button>
+                        </form></li>
                     </ul>
                 </li>
             </ul>
         </div>
     </div>
 </nav>
+<input th:fragment="csrf" type="hidden" name="actionToken" th:value="${session.actionToken}">
+<details th:fragment="report(post,commentId)" class="compact-form">
+    <summary>举报</summary>
+    <form method="post" class="action-row" th:action="@{/posts/{id}/report(id=${post})}">
+        <input th:replace="~{navigation :: csrf}">
+        <input th:if="${commentId != null}" type="hidden" name="comment" th:value="${commentId}">
+        <input class="form-control" type="text" name="reason" required maxlength="500" placeholder="请说明举报原因" aria-label="举报原因">
+        <button class="btn btn-default btn-sm">提交举报</button>
+    </form>
+</details>
 </body>
 </html>

@@ -66,6 +66,17 @@ spring.datasource.hikari.connection-timeout=30000
 | V11 | POST_VIEW_WINDOW 与清理索引 | 阅读量时间窗口 |
 | V12 | 排序、标签、账号索引和评论提交 UUID | 减少扫描并处理重复提交 |
 | V13 | ROOT_ID、DELETED、COMMENT_LIKE、串内索引 | 按需展开、保留有效回复、点赞去重 |
+| V14 | TAG、POST_TAG | 历史标签拆分、组合筛选和推荐 |
+| V15 | NOTIFICATION | 收件箱、未读统计与重复通知约束 |
+| V16 | QUESTION.MARKDOWN | 旧帖默认纯文本，新帖可选 Markdown |
+
+V14 至 V16 的示例与验证见[第十章](10-community.md)。
+
+| 后续迁移 | 数据结构 | 用途 |
+| --- | --- | --- |
+| V17 | POST_ACTION、GAME_BOARD、BOARD_FOLLOW、POST_IMAGE、DRAFT 与账号、帖子、评论字段 | [发现与互动](11-discovery.md) |
+| V18 | NOTIFICATION、TEAM、TEAM_APPLICATION | [组队与消息](12-publishing-teams.md) |
+| V19 | CONTENT_REPORT | [举报与管理](13-moderation.md) |
 
 ### 升级已有讨论
 

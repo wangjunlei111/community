@@ -12,6 +12,8 @@ import org.springframework.web.multipart.MultipartFile;
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import java.io.IOException;
+import java.util.List;
+import java.util.ArrayList;
 
 @Service
 @RequiredArgsConstructor
@@ -21,11 +23,30 @@ public class PostImageService {
     private static final int MAX_IMAGE_DIMENSION = 4096;
 
     public PostImage find(long id) {
+        if (!questionMapper.visible(id)) throw new PageException(ErrorCode.IMAGE_NOT_FOUND);
         PostImage image = questionMapper.findImage(id);
         if (image == null) {
             throw new PageException(ErrorCode.IMAGE_NOT_FOUND);
         }
         return image;
+    }
+
+    public PostImage find(long id, int slot) {
+        if (slot == 1) return find(id);
+        var image = questionMapper.extraImage(id, slot);
+        if (image == null) throw new PageException(ErrorCode.IMAGE_NOT_FOUND);
+        return image;
+    }
+
+    public List<PostImage> readAll(List<MultipartFile> files) throws IOException {
+        if (files == null) return List.of();
+        if (files.size() > 9) throw new IOException("Too many images");
+        List<PostImage> images = new ArrayList<>();
+        for (var file : files) {
+            PostImage image = readImage(file);
+            if (image != null) images.add(image);
+        }
+        return images;
     }
 
     public PostImage readImage(MultipartFile image) throws IOException {

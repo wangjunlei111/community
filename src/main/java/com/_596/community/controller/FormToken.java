@@ -6,7 +6,7 @@ import org.springframework.web.util.WebUtils;
 import java.util.UUID;
 
 enum FormToken {
-    PUBLISH("publishToken"), COMMENT("postCommentToken");
+    PUBLISH("publishToken"), COMMENT("postCommentToken"), NOTIFICATION("notificationToken");
 
     private final String key;
 
@@ -21,6 +21,11 @@ enum FormToken {
             }
             return (String) session.getAttribute(key);
         }
+    }
+
+    static void clear(HttpSession session) {
+        for (FormToken token : values()) session.removeAttribute(token.key);
+        session.removeAttribute("actionToken");
     }
 
     boolean matches(HttpSession session, String token) {

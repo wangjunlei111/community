@@ -33,10 +33,10 @@
 | 顺序 | 入口 | 失败时发生什么 |
 | --- | --- | --- |
 | 1 | 校验登录、submissionId、token | 登录失效跳转授权，发布令牌无效重新打开表单 |
-| 2 | PostFields.from 对三段文字 strip | 去除首尾空白，随后按处理后的长度检查 |
+| 2 | PostFields.from 读取格式开关 | 标题、标签和纯文本去掉首尾空白，Markdown 保留缩进 |
 | 3 | prepareForm 先 fillForm，再校验 | 标题或正文为空、标题或标签超过 100、正文超过 10000 都返回原页 |
 | 4 | PostImageService.readImage | 拒绝损坏、超大或格式不符的图片 |
-| 5 | QuestionService.publish → QuestionMapper.insert | 找不到账号则显示错误，唯一键冲突按重复发布处理 |
+| 5 | QuestionService.publishBundle → QuestionMapper.insert | 找不到账号则显示错误，唯一键冲突按重复发布处理 |
 | 6 | addFlashAttribute 后 redirect:/publish | 浏览器最终停留在 GET 表单，刷新不会自动重发上一次 POST |
 
 ### 为什么校验失败可以回填
@@ -62,7 +62,7 @@ FROM "user" WHERE ACCOUNT_ID = #{accountId}
 ORDER BY ID FETCH FIRST 1 ROW ONLY
 ~~~
 
-accountId 从 Session 中的 GithubUser 获取。SELECT 无匹配行时插入行数为零。正常情况下生成一条帖子。V4 的唯一约束是 `(CREATOR, SUBMISSION_ID)`。
+accountId 从 Session 中的 GithubUser 获取。SELECT 无匹配行时插入行数为零。正常情况下通过 FINAL TABLE 取回新帖 ID，同一事务写入 POST_TAG。详见[第十章](10-community.md)。V4 的唯一约束是 `(CREATOR, SUBMISSION_ID)`。
 
 并发时两次查询都可能判断「还没有」，唯一约束让数据库在写入时裁决竞争。当前控制器捕获 DuplicateKeyException 并给出友好提示。如果以后增加其他唯一键，要区分冲突来源。
 
@@ -70,11 +70,11 @@ accountId 从 Session 中的 GithubUser 获取。SELECT 无匹配行时插入行
 
 图片逻辑涉及输入流、解码器和资源释放，还需要同时服务发布和编辑。把它独立后，控制器只需要区分无图、有效图和失败。
 
-1. 无文件或空文件返回 null。业务层最大 5 MB，即 5 × 1024 × 1024 字节。multipart 配置单文件 6 MB、整次请求 7 MB。超过传输层限制可能在进入方法前就失败。
+1. 无文件或空文件返回 null。业务层最大 5 MB，即 5 × 1024 × 1024 字节。multipart 配置单文件 6 MB、整次请求 47 MB。超过传输层限制可能在进入方法前就失败。
 2. ImageIO 从内容识别 reader，仅接受 JPEG 或 PNG。浏览器的 accept 和文件扩展名仅用于引导选择。
 3. 读取宽高，任一维超过 4096 即拒绝，再尝试解码首张图。小文件也可能解码成大图，所以字节数和尺寸都要限制。
 4. 返回 PostImage，包含确认后的 MIME 类型和原始字节。流由 try-with-resources 关闭，reader 在 finally 中 dispose。
-5. 图片存入 QUESTION 的 IMAGE_TYPE、IMAGE_CONTENT。帖子列表只查 `IMAGE_TYPE IS NOT NULL`。浏览器遇到 img 再按需请求 `GET /posts/{id}/image`，响应设置正确的 Content-Type 和 nosniff。图片不存在返回 404。
+5. 首图存入 QUESTION 的 IMAGE_TYPE、IMAGE_CONTENT，另外最多 8 张存入 POST_IMAGE。帖子列表只取首图标志和附图数量。浏览器遇到 img 再按需请求 `GET /posts/{id}/image`，响应设置正确的 Content-Type 和 nosniff。图片不存在返回 404。
 
 ## 5. 编辑时怎样决定保留、替换还是删除
 
@@ -87,7 +87,7 @@ accountId 从 Session 中的 GithubUser 获取。SELECT 无匹配行时插入行
 | 否 | 是 | true | 两列一起写为 NULL |
 | 是 | 是 | 不执行 | 表单提示只能二选一 |
 
-这个表解释了为什么一个 `replacement == null` 无法区分「保留」和「删除」。成功后写入 EDITED_AT，返回帖子详情页，保留原作者、创建时间和已有互动统计。
+现在编辑配图按整组操作，见[草稿、多图和组队](12-publishing-teams.md)。这个表解释了为什么一个 `replacement == null` 无法区分「保留」和「删除」。成功后写入 EDITED_AT，返回帖子详情页，保留原作者、创建时间和已有互动统计。
 
 ## 6. 自己验收
 

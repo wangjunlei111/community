@@ -1,5 +1,6 @@
 package com._596.community.service;
 
+import com._596.community.mapper.NotificationMapper;
 import com._596.community.dto.PageWindow;
 import com._596.community.dto.PostComment;
 import com._596.community.exception.ErrorCode;
@@ -19,6 +20,8 @@ public class PostCommentService {
     private static final int RECEIVED_PAGE_SIZE = 20;
     private static final int THREAD_PAGE_SIZE = 10;
     private final PostCommentMapper mapper;
+    private final InteractionService interactions;
+    private final NotificationMapper notices;
 
     private static final int REPLY_PAGE_SIZE = 10;
 
@@ -88,24 +91,57 @@ public class PostCommentService {
 
     @Transactional
     public long setLike(long postId, long commentId, long accountId, boolean liked) {
-        lockAuthor(postId, commentId);
+        interactions.lock(postId);
+        int receiver = lockAuthor(postId, commentId);
         int userId = localId(accountId);
         if (liked) {
             mapper.like(commentId, userId);
+            if (receiver != userId) notices.like(postId, receiver, userId, commentId);
         } else {
             mapper.unlike(commentId, userId);
+            notices.unlike(userId, commentId);
         }
         return mapper.countLikes(commentId);
     }
 
     @Transactional
     public void delete(long postId, long commentId, long accountId) {
+        interactions.lock(postId);
         if (lockAuthor(postId, commentId) != localId(accountId)) {
             throw new PageException(ErrorCode.COMMENT_FORBIDDEN);
         }
+        remove(postId, commentId);
+    }
+
+    @Transactional
+    public void moderate(long postId, long commentId, AccessService.Viewer viewer) {
+        viewer.requireAdmin();
+        interactions.lock(postId);
+        lockAuthor(postId, commentId);
+        remove(postId, commentId);
+    }
+
+    private void remove(long postId, long commentId) {
         mapper.markDeleted(commentId);
         mapper.clearLikes(commentId);
+        notices.remove(commentId);
         mapper.decrementPostCount(postId);
+    }
+
+    @Transactional
+    public void edit(long post, long id, int user, String body) {
+        interactions.lock(post);
+        if (lockAuthor(post, id) != user) throw new PageException(ErrorCode.FORBIDDEN);
+        String trimmed = body.strip();
+        if (trimmed.isEmpty() || trimmed.length() > 2000) throw new PageException(ErrorCode.COMMENT_INVALID);
+        mapper.edit(id, trimmed, System.currentTimeMillis());
+    }
+
+    public ReceivedPage mine(long accountId, long page) {
+        String account = Long.toString(accountId);
+        long total = mapper.countMine(account);
+        var pages = PageWindow.of(total, RECEIVED_PAGE_SIZE, page);
+        return new ReceivedPage(mapper.mine(account, pages.offset(), RECEIVED_PAGE_SIZE), total, pages);
     }
 
     public long countReceived(long accountId) {
@@ -123,6 +159,7 @@ public class PostCommentService {
     // 评论和帖子计数在同一个事务中更新。
     @Transactional
     public long add(long postId, long accountId, String body, Long replyToId, UUID submissionId) {
+        interactions.lock(postId);
         String account = Long.toString(accountId);
         if (replyToId != null) {
             lockAuthor(postId, replyToId);
@@ -146,6 +183,8 @@ public class PostCommentService {
             throw new PageException(ErrorCode.ACCOUNT_NOT_FOUND);
         }
         mapper.incrementPostCount(postId);
+        notices.reply(id);
+        notices.followers(id);
         return id;
     }
 

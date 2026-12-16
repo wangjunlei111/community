@@ -118,6 +118,8 @@
             .publish-actions .btn { flex: 1; }
         }
     </style>
+    <script defer th:src="@{/js/tags.js}"></script>
+    <script defer th:src="@{/js/editor.js}"></script>
 </head>
 <body>
 <th:block th:replace="~{navigation :: navbar}"></th:block>
@@ -141,32 +143,66 @@
 
             <div class="form-group">
                 <label for="description">正文</label>
+                <label class="md-switch"><input id="markdown" type="checkbox" name="markdown" value="true" th:checked="${useMarkdown}"> Markdown</label>
+                <div id="md-tools" hidden>
+                    <button type="button" data-prefix="## ">标题</button>
+                    <button type="button" data-prefix="**" data-suffix="**">加粗</button>
+                    <button type="button" data-prefix="- ">列表</button>
+                    <button type="button" data-prefix="&gt; ">引用</button>
+                    <button type="button" data-prefix="&#96;" data-suffix="&#96;">代码</button>
+                    <button type="button" data-prefix="[" data-suffix="](https://)">链接</button>
+                    <button type="button" id="md-toggle" aria-pressed="false">实时预览</button>
+                </div>
                 <textarea class="form-control" id="description" name="description" rows="8" maxlength="10000"
                           aria-describedby="description-help" th:text="${description}" required></textarea>
+                <div id="md-preview" class="markdown-body" th:data-url="@{/publish/preview}" hidden></div>
                 <p class="help-block" id="description-help">分享游戏体验、攻略或你想和大家讨论的内容。</p>
             </div>
 
             <div class="form-group">
                 <label for="tag">标签<span class="publish-optional">选填</span></label>
                 <input class="form-control" id="tag" name="tag" maxlength="100"
-                       placeholder="例如 RPG、攻略、联机" th:value="${tag}">
+                       placeholder="从下方选择，最多 5 个，多个标签用逗号分隔" th:value="${tag}">
+                <div id="tag-options">
+                    <div class="tag-categories" aria-label="标签分类">
+                        <button type="button" th:each="group, iter : ${tagGroups}" th:text="${group.key}"
+                                th:attr="aria-controls=|category-${iter.index}|,aria-pressed=${iter.first}"></button>
+                    </div>
+                    <div class="tag-panel" th:each="group, iter : ${tagGroups}" th:id="|category-${iter.index}|" th:hidden="${!iter.first}">
+                        <button type="button" class="btn btn-sm" th:each="name : ${group.value}" th:text="${name}"></button>
+                    </div>
+                    <small role="status"></small>
+                </div>
             </div>
 
             <div class="form-group">
                 <label for="image">配图<span class="publish-optional">选填</span></label>
-                <input class="form-control" id="image" name="image" type="file"
+                <input class="form-control" id="image" name="image" type="file" multiple
                        accept="image/jpeg,image/png" aria-describedby="image-help">
-                <p class="help-block" id="image-help">可上传一张 JPG 或 PNG，最大 5 MB。</p>
+                <p class="help-block" id="image-help">最多上传 9 张 JPG 或 PNG，每张最大 5 MB。</p>
                 <div th:if="${editingPost != null and editingPost.hasImage}">
                     <a th:href="@{/posts/{id}/image(id=${editingPost.id})}">查看当前配图</a>
                     <label class="checkbox-inline">
                         <input type="checkbox" name="removeImage" value="true" th:checked="${removeImage}"> 删除当前配图
                     </label>
-                    <p class="help-block">上传新图会替换当前配图，两项都留空则保留。</p>
+                    <p class="help-block">上传新图会整组替换所有配图，勾选删除会移除整组，两项都留空则保留。</p>
                 </div>
             </div>
 
+            <th:block th:if="${editingPost == null}">
+                <label><input type="checkbox" name="recruit" id="recruit" value="true" th:checked="${recruitment?.recruit == true}"> 发起组队招募</label>
+                <div class="team-fields">
+                    <label>游戏名称<input name="game" maxlength="50" class="form-control" th:value="${recruitment?.game}"></label>
+                    <label>已有队员（含自己）<input type="number" min="1" max="99" name="members" class="form-control" th:value="${recruitment?.members ?: '1'}"></label>
+                    <label>目标人数<input type="number" min="2" max="100" name="capacity" class="form-control" th:value="${recruitment?.capacity ?: '5'}"></label>
+                    <label>开始时间（服务器当地时间）<input type="datetime-local" name="startsAt" class="form-control" th:value="${recruitment?.startsAt}"></label>
+                    <label>段位要求<input name="rank" maxlength="60" placeholder="不限" class="form-control" th:value="${recruitment?.rank}"></label>
+                </div>
+                <p class="help-block">草稿保存标题、正文、格式和标签。图片与组队信息需在发布时填写。</p>
+            </th:block>
             <div class="publish-actions">
+                <button class="btn btn-default" type="submit" formnovalidate th:if="${editingPost == null}"
+                        th:formaction="@{/drafts}" formenctype="application/x-www-form-urlencoded">保存草稿</button>
                 <a class="btn btn-default" th:if="${editingPost == null}" th:href="@{/}">返回首页</a>
                 <a class="btn btn-default" th:if="${editingPost != null}" th:href="@{/posts/{id}(id=${editingPost.id})}">取消</a>
                 <button class="btn btn-primary" type="submit"

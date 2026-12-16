@@ -27,11 +27,13 @@
 
 ### 迁移回归测试
 
-[CommentMigrationTests.java](../src/test/java/com/_596/community/CommentMigrationTests.java) 先迁移到 V12，写入两条根评论和两层回复，再执行 V13。断言直接回复对象和帖子总数不变，旧回复已经挂到正确的根上。
+[CommentMigrationTests.java](../src/test/java/com/_596/community/CommentMigrationTests.java) 先迁移到 V12，写入两条根评论和两层回复，执行到 V16 后再插入已读消息，最后升级到 V19。验证标签拆分、通知编号、已读状态及下一个自增编号。断言直接回复对象和帖子总数不变，旧回复已经挂到正确的根上。
 
 ### 讨论串专项测试
 
-[DiscussionTests.java](../src/test/java/com/_596/community/DiscussionTests.java) 用模拟的 GithubProvider 完成 OAuth 交换，其余请求经过本地 HTTP 接口和实际数据库。测试不需要真实账号。
+[DiscussionTests.java](../src/test/java/com/_596/community/DiscussionTests.java) 用模拟的 GithubProvider 完成 OAuth 交换，其余请求经过本地 HTTP 接口和实际数据库。测试不需要真实账号。新增用例覆盖标签组合与推荐、消息权限与幂等、Markdown 预览和格式切换。操作步骤见[第十章](10-community.md)。
+
+[FeatureTests.java](../src/test/java/com/_596/community/FeatureTests.java) 覆盖搜索排序、用户关系、账号切换、草稿私有性、真实多图表单、组队并发审批、举报与封禁。可先运行 `.\mvnw.cmd "-Dtest=FeatureTests" test`。
 
 ~~~powershell
 .\mvnw.cmd "-Dtest=DiscussionTests" test

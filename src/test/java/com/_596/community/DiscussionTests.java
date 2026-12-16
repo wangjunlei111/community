@@ -1,5 +1,7 @@
 package com._596.community;
 
+import com._596.community.service.QuestionService.PostFields;
+import com._596.community.service.QuestionService;
 import com._596.community.dto.GithubUser;
 import com._596.community.provider.GithubProvider;
 import com._596.community.service.PostCommentService;
@@ -93,6 +95,87 @@ class DiscussionTests {
         assertTrue(focused.contains(">nested-12<"));
         assertFalse(focused.contains(">nested-10<"));
         assertEquals(root, db.queryForObject("SELECT ROOT_ID FROM POST_COMMENT WHERE ID=?", Long.class, last));
+    }
+
+    @Autowired QuestionService posts;
+
+    @Test
+    void tagsFilterAndRankAndReplace() throws Exception {
+        for (String tags : java.util.List.of("CS2,PC,攻略", "cs2，CS2", "PC,攻略")) {
+            assertTrue(posts.publish(PostFields.from(
+                    "topic-" + tags, "body", tags), 711, UUID.randomUUID(), null));
+        }
+        var found = posts.listPosts("CS2,PC", 1);
+        assertEquals(1, found.totalPosts());
+        long id = found.questions().getFirst().id();
+        String detail = get("/posts/" + id);
+        assertTrue(detail.indexOf("topic-cs2") > 0);
+        assertTrue(detail.indexOf("topic-cs2") < detail.indexOf("topic-PC"));
+        assertTrue(get("/?tag=CS2,PC").contains("topic-CS2"));
+        posts.update(id, 711, new PostFields("changed", "body", "Xbox"), false, null);
+        assertFalse(get("/posts/" + id).contains("相关讨论"));
+        assertThrows(IllegalArgumentException.class, () -> posts.publish(
+                new PostFields("bad", "body", "PC,CS2,RPG,攻略,Steam,Xbox"),
+                711, UUID.randomUUID(), null));
+    }
+
+    @Test
+    void inboxIsPrivateAndRetrySafe() throws Exception {
+        popupLogin();
+        long own = add("self", null);
+        UUID key = UUID.randomUUID();
+        long reply = comments.add(42, 722, "hello", null, key);
+        assertEquals(reply, comments.add(42, 722, "hello", null, key));
+        add("back", reply);
+        comments.setLike(42, own, 722, true);
+        comments.setLike(42, own, 722, true);
+        assertEquals("2", get("/notifications/unread"));
+        String inbox = get("/notifications?kind=reply");
+        assertTrue(inbox.contains("hello"));
+        assertFalse(inbox.contains("赞了你的评论"));
+        String token = "token=" + extract("name=\"token\" value=\"([^\"]+)", inbox);
+        long other = db.queryForObject("SELECT ID FROM NOTIFICATION WHERE RECEIVER_ID=72", Long.class);
+        assertEquals(404, http("/notifications/" + other + "/open", token).statusCode());
+        String open = extract("action=\"(/notifications/[0-9]+/open)", inbox);
+        assertEquals(403, http(open, "token=bad").statusCode());
+        assertTrue(http(open, token).headers().firstValue("Location").orElseThrow().endsWith("/posts/42/comments/" + reply));
+        assertEquals("1", get("/notifications/unread"));
+        assertEquals(302, http("/notifications/read-all", token).statusCode());
+        assertEquals("0", get("/notifications/unread"));
+        comments.setLike(42, own, 722, false);
+        assertTrue(get("/notifications?kind=like").contains("暂无消息"));
+        comments.delete(42, reply, 722);
+        assertTrue(get("/notifications").contains("暂无消息"));
+    }
+
+    @Test
+    void previewAndPublishedMarkdownShareSafeRendering() throws Exception {
+        popupLogin();
+        String form = get("/publish");
+        String token = "token=" + extract("name=\"token\" value=\"([^\"]+)", form);
+        String key = extract("name=\"submissionId\" value=\"([^\"]+)", form);
+        String source = "## Walkthrough\n\n**bold**\n\n<script>alert(1)</script>\n\n[x](javascript:alert(1))\n\nA|B\n---|---\nx|y";
+        String data = token + "&description=" + java.net.URLEncoder.encode(source, java.nio.charset.StandardCharsets.UTF_8);
+        var preview = http("/publish/preview", data);
+        assertEquals(200, preview.statusCode());
+        String html = preview.body();
+        assertTrue(html.contains("<strong>bold</strong>") && html.contains("<table>"), html);
+        assertFalse(html.contains("<script>") || html.contains("javascript:"), html);
+        assertEquals(403, http("/publish/preview", "token=bad&description=x").statusCode());
+        assertEquals(302, http("/publish", data + "&title=Guide&tag=RPG&markdown=true&submissionId=" + key).statusCode());
+        long id = posts.listPosts("RPG", 1).questions().getFirst().id();
+        assertTrue(get("/posts/" + id).contains(html));
+        assertFalse(get("/").contains("**bold**"));
+        String editPage = get("/posts/" + id + "/edit");
+        assertTrue(editPage.contains("**bold**"));
+        assertTrue(editPage.contains("category-1"));
+        var invalid = http("/posts/" + id + "/edit", data + "&title=Guide&tag=UnknownXYZ");
+        assertEquals(200, invalid.statusCode());
+        assertTrue(invalid.body().contains("无法识别 UnknownXYZ"));
+        assertTrue(invalid.body().contains("**bold**"));
+        assertEquals(302, http("/posts/" + id + "/edit", data + "&title=Guide&tag=PC").statusCode());
+        assertTrue(get("/posts/" + id).contains("**bold**"));
+        assertFalse(get("/posts/42").contains("markdown-body"));
     }
 
     private String popupLogin() throws Exception {

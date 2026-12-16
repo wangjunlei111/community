@@ -23,13 +23,30 @@ public interface PostCommentMapper {
                    CASE WHEN c.ROOT_ID IS NULL THEN
                        (SELECT COUNT(*) FROM POST_COMMENT r WHERE r.POST_ID = c.POST_ID
                         AND r.ROOT_ID = c.ID AND NOT r.DELETED)
-                       ELSE 0 END AS REPLIES, COALESCE(target.DELETED, FALSE) AS TARGET_DELETED
+                       ELSE 0 END AS REPLIES, COALESCE(target.DELETED, FALSE) AS TARGET_DELETED,c.EDITED_AT,
+                   CASE WHEN c.DELETED THEN EXISTS(SELECT 1 FROM CONTENT_REPORT r
+                       WHERE r.POST_ID=c.POST_ID AND r.COMMENT_ID=c.ID AND r.DECISION='remove')
+                       ELSE FALSE END AS MODERATED
             FROM POST_COMMENT c
-            JOIN QUESTION q ON q.ID = c.POST_ID
+            JOIN QUESTION q ON q.ID = c.POST_ID AND NOT q.DELETED
             JOIN "user" author ON author.ID = c.AUTHOR_ID
             LEFT JOIN POST_COMMENT target ON target.ID = c.REPLY_TO_ID
             LEFT JOIN "user" recipient ON recipient.ID = target.AUTHOR_ID
             """;
+
+    @Update("UPDATE POST_COMMENT SET BODY=#{body}, EDITED_AT=#{now} WHERE ID=#{id} AND NOT DELETED")
+    void edit(long id, String body, long now);
+
+    String MINE = " WHERE author.ACCOUNT_ID=#{accountId} AND NOT c.DELETED ";
+
+    @Select("""
+            SELECT COUNT(*) FROM POST_COMMENT c JOIN QUESTION q ON q.ID=c.POST_ID AND NOT q.DELETED
+            JOIN "user" author ON author.ID=c.AUTHOR_ID
+            """ + MINE)
+    long countMine(String accountId);
+
+    @Select(COMMENT_QUERY + MINE + "ORDER BY c.ID DESC OFFSET #{offset} ROWS FETCH NEXT #{limit} ROWS ONLY")
+    List<PostComment> mine(String accountId, long offset, int limit);
 
     // 删除楼层后，有效回复仍需要一个可见的入口。列表、总数、定位共用条件。
     String ROOT_FILTER = """
@@ -77,7 +94,7 @@ public interface PostCommentMapper {
             WHERE owner.ACCOUNT_ID = #{accountId} AND c.AUTHOR_ID <> q.CREATOR AND NOT c.DELETED
             """;
 
-    @Select("SELECT COUNT(*) FROM POST_COMMENT c JOIN QUESTION q ON q.ID = c.POST_ID " + RECEIVED_FILTER)
+    @Select("SELECT COUNT(*) FROM POST_COMMENT c JOIN QUESTION q ON q.ID = c.POST_ID AND NOT q.DELETED " + RECEIVED_FILTER)
     long countReceived(@Param("accountId") String accountId);
 
     @Select(COMMENT_QUERY + RECEIVED_FILTER + """
@@ -86,7 +103,7 @@ public interface PostCommentMapper {
     List<PostComment> findReceived(@Param("accountId") String accountId, @Param("offset") long offset,
                                   @Param("limit") int limit);
 
-    @Select("SELECT EXISTS(SELECT 1 FROM QUESTION WHERE ID = #{postId})")
+    @Select("SELECT EXISTS(SELECT 1 FROM QUESTION WHERE ID = #{postId} AND NOT DELETED)")
     boolean postExists(@Param("postId") long postId);
 
     // 对同一条评论的点赞、删除和回复串行判断有效性。
@@ -126,7 +143,7 @@ public interface PostCommentMapper {
             FROM QUESTION q
             JOIN "user" u ON u.ACCOUNT_ID = #{accountId}
             LEFT JOIN POST_COMMENT target ON target.ID = #{replyToId,jdbcType=BIGINT} AND target.POST_ID = q.ID AND NOT target.DELETED
-            WHERE q.ID = #{postId}
+            WHERE q.ID = #{postId} AND NOT q.DELETED
               AND (#{replyToId,jdbcType=BIGINT} IS NULL OR target.ID IS NOT NULL)
             ORDER BY u.ID FETCH FIRST 1 ROW ONLY
             )

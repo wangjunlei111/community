@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>社区管理 · 596 游戏社区</title>
+    <th:block th:replace="~{navigation :: assets}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/index-feed.css}">
+</head>
+<body>
+<nav th:replace="~{navigation :: navbar}"></nav>
+<main class="container inbox question-feed">
+    <h2>社区管理</h2>
+    <nav class="feed-filters">
+        <a th:href="@{/admin}" th:attr="aria-current=${tab == 'reports' ? 'page' : null}">待处理举报</a>
+        <a th:href="@{/admin(tab='users')}" th:attr="aria-current=${tab == 'users' ? 'page' : null}">用户管理</a>
+    </nav>
+    <form th:if="${tab == 'users'}" method="get" class="form-inline" th:action="@{/admin}">
+        <input type="hidden" name="tab" value="users">
+        <input class="form-control" type="search" name="q" placeholder="社区名称或 GitHub ID" aria-label="查找用户" maxlength="100" th:value="${query}">
+        <button class="btn btn-primary">查找</button>
+    </form>
+    <p class="feed-card" th:if="${total == 0}">暂无记录。</p>
+    <article class="feed-card" th:each="report : ${reports}">
+        <strong th:text="${report.commentId == null ? '帖子举报' : '评论举报'}"></strong>
+        <a th:unless="${report.deleted}" th:text="${report.title}" th:href="${report.commentId == null}
+            ? @{/posts/{id}(id=${report.postId})} : @{/posts/{id}/comments/{cid}(id=${report.postId},cid=${report.commentId})}"></a>
+        <span th:if="${report.deleted}">内容已删除</span>
+        <p th:text="|作者 ${report.author} · ${report.content}|"></p>
+        <p class="feed-body" th:text="|${report.reporter} 举报 · ${report.reason}|"></p>
+        <form method="post" class="action-row" th:action="@{/admin/reports/{id}(id=${report.id})}">
+            <input th:replace="~{navigation :: csrf}">
+            <button class="btn btn-default" name="decision" value="dismiss">关闭举报</button>
+            <button class="btn btn-danger" name="decision" value="remove" th:unless="${report.deleted}"
+                    onclick="return confirm('确认下架被举报的内容？')">下架内容</button>
+        </form>
+    </article>
+    <form class="feed-card action-row" th:each="account : ${accounts}" method="post"
+          th:action="@{/admin/users/{id}/ban(id=${account.id})}" onsubmit="return confirm('确认更改这个账号的登录权限？')">
+        <input th:replace="~{navigation :: csrf}">
+        <strong th:text="${account.name}"></strong>
+        <span th:text="|GitHub ID ${account.account}|"></span>
+        <span th:if="${protectedIds.contains(account.id)}">管理员</span>
+        <button th:unless="${protectedIds.contains(account.id)}" name="banned" th:value="${!account.banned}"
+                class="btn btn-default btn-sm" th:text="${account.banned ? '解除封禁' : '封禁'}"></button>
+    </form>
+    <nav th:replace="~{pagination :: links(@{/admin(tab=${tab},q=${query})} + '&amp;page=', '管理分页',
+        ${total}, ${pages.currentPage}, ${pages.totalPages}, ${pages.numbers}, '', '项')}"></nav>
+</main>
+</body>
+</html>

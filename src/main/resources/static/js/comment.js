@@ -251,6 +251,8 @@ jQuery(function ($) {
                 };
                 pendingReply = null;
                 $('nav.navbar').replaceWith(doc.querySelector('nav.navbar'));
+                const team = doc.querySelector('#team');
+                if (team) $('#team').replaceWith(team);
                 $('.question-feed > article').replaceWith(doc.querySelector('.question-feed > article'));
                 area.find('#comment-form, .community-login, #comment-list').remove();
                 area.find('hr').before(doc.querySelector('#comment-form'));

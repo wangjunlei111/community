@@ -86,6 +86,15 @@ public class AuthorizeController {
             String accessToken = githubProvider.getAccessToken(accessTokenDTO);
             GithubUser user = githubProvider.getUser(accessToken);
             saveUserOnLogin(user);
+            var member = userMapper.member(user.getId().toString());
+            if (member.banned()) {
+                session.invalidate();
+                redirectAttributes.addFlashAttribute("loginError", "该账号已被封禁。");
+                return "redirect:/";
+            }
+            user.setName(member.name());
+            user.setBio(member.bio());
+            FormToken.clear(session);
             request.changeSessionId();
             session.setAttribute("user", user);
             if (state.startsWith("popup-")) {

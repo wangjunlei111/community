@@ -5,6 +5,8 @@ import com._596.community.dto.ResultDTO;
 import com._596.community.exception.ErrorCode;
 import com._596.community.exception.PageException;
 import com._596.community.interceptor.RequireLogin;
+import com._596.community.interceptor.CommunityAction;
+import com._596.community.service.AccessService.Viewer;
 import com._596.community.mapper.QuestionMapper;
 import com._596.community.service.PostCommentService;
 import jakarta.servlet.http.HttpSession;
@@ -21,6 +23,14 @@ import java.util.UUID;
 public class CommentController {
     private final QuestionMapper questionMapper;
     private final PostCommentService commentService;
+
+    @CommunityAction
+    @PostMapping("/posts/{id}/comments/{commentId}/edit")
+    public String edit(@PathVariable long id, @PathVariable long commentId, @RequestAttribute Viewer viewer,
+                       @RequestParam String body) {
+        commentService.edit(id, commentId, viewer.id(), body);
+        return "redirect:/posts/" + id + "/comments/" + commentId;
+    }
 
     @GetMapping("/posts/{id}/comments/{commentId}")
     public String locateComment(@PathVariable long id, @PathVariable long commentId,
