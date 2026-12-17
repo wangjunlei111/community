@@ -58,7 +58,7 @@ POST_TAG 的组合主键阻止同一篇帖子重复关联同一个标签。反�
 | 第三人继续回复小林 | 小林 | 第三人的新回复 |
 | 小周给小林的评论点赞 | 评论作者小林 | 被赞的评论 |
 
-楼中楼用 REPLY_TO_ID 找收件人，ROOT_ID 仅决定在哪一串展示。自己回复自己、给自己点赞都不通知。个人中心「回复我的评论」继续统计自己帖子下其他人写的内容。消息中心按实际接收人查询，也包含在别人帖子里收到的回复。两个数字允许不同。
+楼中楼用 REPLY_TO_ID 找收件人，ROOT_ID 仅决定在哪一串展示。自己回复自己、给自己点赞都不通知。个人中心「我的消息」按实际接收人查询，也包含在别人帖子里收到的回复。侧栏和导航铃铛共用未读数，每 30 秒刷新一次，页面重新可见时也会刷新。
 
 ### 2. 怎样保证不重复、不越权
 
@@ -107,11 +107,11 @@ POST /notifications/8/open
 | 首页、我的帖子 | 提取纯文本摘要，最长 260 字，点击标题查看完整排版 |
 | 编辑 | textarea 使用 th:text 回填原始语法，避免把生成的 HTML 存回数据库 |
 
-[post-card.html](../src/main/resources/templates/post-card.html) 中的 th:utext 只能接收经过 MarkdownService.html 处理的结果。直接传入用户原文会绕过 Thymeleaf 的默认转义。链接只允许 HTTP 和 HTTPS，外部 Markdown 图片不渲染，配图继续使用站内 JPG、PNG 上传。
+[post-card.html](../src/main/resources/templates/post-card.html) 中的 th:utext 只能接收经过 MarkdownService.html 处理的结果。直接传入用户原文会绕过 Thymeleaf 的默认转义。链接只允许 HTTP 和 HTTPS，外部 Markdown 图片不渲染，正文图片允许使用[站内上传地址](14-media-search-logs.md)，支持 JPG 和 PNG。
 
 ## 本地验证与排错
 
-本章说明 V14 至 V16。当前代码启动时会继续执行到 V19，升级注意事项见[第十三章](13-moderation.md)。不要修改已运行的旧脚本。若需回退，使用匹配的旧程序与升级前的数据库副本。
+本章说明 V14 至 V16。当前代码启动时会继续执行到 V20，升级注意事项见[第十四章](14-media-search-logs.md)。不要修改已运行的旧脚本。若需回退，使用匹配的旧程序与升级前的数据库副本。
 
 ~~~powershell
 .\mvnw.cmd "-Dtest=CommentMigrationTests,DiscussionTests" test

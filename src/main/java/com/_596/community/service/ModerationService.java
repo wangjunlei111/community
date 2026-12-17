@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Set;
 
 @Service
+@lombok.extern.slf4j.Slf4j
 @RequiredArgsConstructor
 public class ModerationService {
     private final ModerationMapper moderation;
@@ -31,6 +32,7 @@ public class ModerationService {
         }
         if (owner == user) throw new PageException(ErrorCode.FORBIDDEN);
         moderation.report(post, comment, user, text);
+        log.info("report.create post={} actor={}", post, user);
     }
 
     @Transactional
@@ -40,6 +42,7 @@ public class ModerationService {
         var report = moderation.find(id);
         if (report == null || moderation.review(id, viewer.id(), decision) != 1)
             throw new PageException(ErrorCode.NOT_FOUND);
+        log.info("report.review id={} actor={} decision={}", id, viewer.id(), decision);
         if (!report.deleted() && decision.equals("remove")) {
             if (report.commentId() == null) posts.delete(report.postId(), viewer);
             else comments.moderate(report.postId(), report.commentId(), viewer);
@@ -52,6 +55,7 @@ public class ModerationService {
         if (account == null) throw new PageException(ErrorCode.NOT_FOUND);
         if (access.isAdmin(account)) throw new PageException(ErrorCode.FORBIDDEN);
         moderation.ban(account, banned);
+        log.info("account.ban actor={} target={} banned={}", viewer.id(), id, banned);
     }
 
     public void flag(long post, String flag, boolean active, Viewer viewer) {

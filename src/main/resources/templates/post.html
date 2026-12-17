@@ -46,6 +46,10 @@
             <h2 id="comments-title">评论 <span class="discussion-total" th:text="${commentCount}"></span></h2>
             <p id="discussion-status" role="status" aria-live="polite" th:data-login="@{/login/github}"></p>
             <form id="comment-form" th:if="${session.user != null}" th:action="@{/posts/{id}/comments(id=${question.id})}" method="post">
+                <div class="feed-author comment-identity">
+                    <img class="feed-avatar" th:if="${session.user.avatarUrl != null}" th:src="${session.user.avatarUrl}" alt="" referrerpolicy="no-referrer">
+                    <strong th:text="${session.user.displayName}"></strong>
+                </div>
                 <p class="text-danger" role="alert" id="comment-error" th:data-login="@{/login/github}" th:text="${commentError}"></p>
                 <input type="hidden" name="submissionId" th:value="${submissionId}">
                 <input type="hidden" name="token" th:value="${commentToken}">
@@ -99,5 +103,6 @@
         <a th:each="item : ${related}" th:href="@{/posts/{id}(id=${item.id})}" th:text="${item.title}"></a>
     </aside>
 </main>
+<footer th:replace="~{footer :: footer}"></footer>
 </body>
 </html>

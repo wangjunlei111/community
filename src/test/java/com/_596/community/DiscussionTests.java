@@ -132,6 +132,13 @@ class DiscussionTests {
         assertEquals("2", get("/notifications/unread"));
         String inbox = get("/notifications?kind=reply");
         assertTrue(inbox.contains("hello"));
+        assertTrue(inbox.contains("2 条未读消息"));
+        assertTrue(get("/profile/questions").contains("2 条未读消息"));
+        String messages = get("/profile/replies");
+        assertTrue(messages.contains("我的消息"));
+        assertTrue(messages.contains("赞了你的评论"));
+        assertTrue(messages.contains(">未读</span>"));
+        assertFalse(messages.contains(">已读</span>"));
         assertFalse(inbox.contains("赞了你的评论"));
         String token = "token=" + extract("name=\"token\" value=\"([^\"]+)", inbox);
         long other = db.queryForObject("SELECT ID FROM NOTIFICATION WHERE RECEIVER_ID=72", Long.class);
@@ -140,7 +147,13 @@ class DiscussionTests {
         assertEquals(403, http(open, "token=bad").statusCode());
         assertTrue(http(open, token).headers().firstValue("Location").orElseThrow().endsWith("/posts/42/comments/" + reply));
         assertEquals("1", get("/notifications/unread"));
+        messages = get("/profile/replies");
+        assertTrue(messages.contains("1 条未读消息"));
+        assertTrue(messages.contains(">已读</span>"));
+        assertTrue(messages.contains(">未读</span>"));
         assertEquals(302, http("/notifications/read-all", token).statusCode());
+        assertTrue(get("/profile/details").contains("0 条未读消息"));
+        assertFalse(get("/notifications").contains(">未读</span>"));
         assertEquals("0", get("/notifications/unread"));
         comments.setLike(42, own, 722, false);
         assertTrue(get("/notifications?kind=like").contains("暂无消息"));

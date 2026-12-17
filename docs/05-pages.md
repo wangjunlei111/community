@@ -51,7 +51,7 @@ PageWindow.of 用 Math.ceilDiv 避免整数除法向下取整。总数为零时 
 | --- | --- | --- | --- |
 | 首页 | `/?tag=A%26B&page=` | 空 | `/?tag=A%26B&page=2` |
 | 我的帖子 | `/profile/questions?page=` | 空 | `/profile/questions?page=2` |
-| 收到的评论 | `/profile/replies?page=` | 空 | `/profile/replies?page=2` |
+| 我的消息 | `/notifications?kind=all&page=` | 空 | `/notifications?kind=all&page=2` |
 | 帖子讨论 | `/posts/42?commentPage=` | `#comments` | `/posts/42?commentPage=2#comments` |
 
 首页让 Thymeleaf 的 URL 表达式先编码标签值。A&B 中间的 & 属于值，编码成 %26；两个参数之间的 & 才是分隔符，在 HTML 源码中会看到 &amp;。直接拼接原始标签会导致它被错误拆分。
@@ -84,13 +84,13 @@ post-card 只关心一张卡片。头像缺失时显示占位，作者可能为�
 
 ProfileController 根据 switch 选择要查的数据，最终都返回 `profile`。
 
-- questions 调 listOwnPosts，使用列表已有 totalPosts 作为帖子徽章，仅补查收到的评论总数。
-- replies 调 listReceived，使用列表已有 total 作为评论徽章，仅补查帖子总数。
+- questions 调 listOwnPosts，使用列表已有 totalPosts 作为帖子徽章，另查未读消息数。
+- replies 有单独的精确路由，由 NotificationController.inbox 处理，与 /notifications 共用模板和个人中心侧栏。
 - details 从会话展示名称、登录名、简介，允许修改本地名称和简介。
 - comments 展示本人写下的评论和回复。favorites、following 分别查询收藏与关注。drafts 显示私有草稿。
 - 未知 action 导致 404。账号 ID 始终来自会话，不能通过 URL 指定他人账号读取个人页面。
 
-**「回复我的评论」的准确含义** 当前 RECEIVED_FILTER 统计别人写在我创建的帖子下的评论，排除我自己以及已删除的发言。B 在我的帖子 42 下回复 C，也会出现在我的列表。B 在他自己帖子下回复我的发言，当前不会出现。个人中心徽章统计总量。导航铃铛单独显示[消息中心](10-community.md)的未读数量。点击帖子标题会带上目标评论 ID，详情页重新计算两级页码并展开目标串。
+**我的消息**　侧栏与顶部铃铛使用 NotificationMapper.unread 统计当前账号全部类别的未读消息。切换分类只改变列表。蓝色标记代表未读，灰色代表已读。浏览列表保留原状态，点开一条消息会将其标为已读并跳到对应内容。「全部已读」影响所有分类。详见[消息中心](10-community.md)。
 
 **练习** 用示例账号发布 11 篇带同一标签的帖子，观察首页和个人中心第二页都只剩 1 篇。再让另一位用户发一篇同标签帖子。首页增加一篇，个人中心总数不变。若不符合预期，先比较 countPosts 与 findRecent 绑定的 accountId。
 

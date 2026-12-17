@@ -11,7 +11,7 @@
 <body>
 <th:block th:replace="~{navigation :: navbar}"></th:block>
 <main class="community-main profile-layout">
-    <aside class="feed-sidebar profile-sidebar">
+    <aside class="feed-sidebar profile-sidebar" th:fragment="sidebar">
         <nav class="profile-menu" aria-label="个人中心">
             <a th:href="@{/profile/questions}" th:attr="aria-current=${section == 'questions' ? 'page' : null}">
                 <span class="glyphicon glyphicon-list-alt" aria-hidden="true"></span>
@@ -20,8 +20,8 @@
             </a>
             <a th:href="@{/profile/replies}" th:attr="aria-current=${section == 'replies' ? 'page' : null}">
                 <span class="glyphicon glyphicon-comment" aria-hidden="true"></span>
-                <span>回复我的评论</span>
-                <span class="badge" th:aria-label="|${replyCount} 条评论|" th:text="${replyCount}">0</span>
+                <span>我的消息</span>
+                <span class="badge" id="profile-unread" th:aria-label="|${unreadCount} 条未读消息|" th:text="${unreadCount}">0</span>
             </a>
             <a th:href="@{/profile/comments}" th:attr="aria-current=${section == 'comments' ? 'page' : null}">
                 <span class="glyphicon glyphicon-pencil"></span><span>我的评论</span>
@@ -121,5 +121,6 @@
         </div>
     </section>
 </main>
+<footer th:replace="~{footer :: footer}"></footer>
 </body>
 </html>

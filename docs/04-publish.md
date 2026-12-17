@@ -74,7 +74,7 @@ accountId 从 Session 中的 GithubUser 获取。SELECT 无匹配行时插入行
 2. ImageIO 从内容识别 reader，仅接受 JPEG 或 PNG。浏览器的 accept 和文件扩展名仅用于引导选择。
 3. 读取宽高，任一维超过 4096 即拒绝，再尝试解码首张图。小文件也可能解码成大图，所以字节数和尺寸都要限制。
 4. 返回 PostImage，包含确认后的 MIME 类型和原始字节。流由 try-with-resources 关闭，reader 在 finally 中 dispose。
-5. 首图存入 QUESTION 的 IMAGE_TYPE、IMAGE_CONTENT，另外最多 8 张存入 POST_IMAGE。帖子列表只取首图标志和附图数量。浏览器遇到 img 再按需请求 `GET /posts/{id}/image`，响应设置正确的 Content-Type 和 nosniff。图片不存在返回 404。
+5. 首图的类型与存储键写入 QUESTION 的 IMAGE_TYPE、IMAGE_KEY，另外最多 8 张的元数据存入 POST_IMAGE。旧图片仍能从数据库读取，详见[存储与迁移](14-media-search-logs.md)。帖子列表只取首图标志和附图数量。浏览器遇到 img 再按需请求 `GET /posts/{id}/image`，响应设置正确的 Content-Type 和 nosniff。图片不存在返回 404。
 
 ## 5. 编辑时怎样决定保留、替换还是删除
 
@@ -95,7 +95,7 @@ accountId 从 Session 中的 GithubUser 获取。SELECT 无匹配行时插入行
 
 ~~~sql
 SELECT ID, TITLE, CREATOR, EDITED_AT, IMAGE_TYPE,
-       OCTET_LENGTH(IMAGE_CONTENT) AS IMAGE_BYTES
+       IMAGE_KEY, OCTET_LENGTH(IMAGE_CONTENT) AS LEGACY_BYTES
 FROM QUESTION ORDER BY ID DESC FETCH FIRST 5 ROWS ONLY;
 ~~~
 

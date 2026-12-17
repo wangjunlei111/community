@@ -133,3 +133,11 @@ main.community-main.discovery { width:100%; max-width:1380px; padding:0 32px; gr
     article.post-link-card { transition: border-color .18s, box-shadow .18s; }
     article.post-link-card:hover { border-color: #bdc1ff; box-shadow: 0 5px 16px #37367c0d; }
 }
+
+.site-footer { display:flex; flex-wrap:wrap; justify-content:center; gap:12px 24px; padding:22px; color:#647089; border-top:1px solid var(--line); font-size:13px; }
+.site-footer a { color:#485773; }
+.comment-identity { margin-bottom:12px; }
+.markdown-body img { max-width:100%; height:auto; border-radius:10px; }
+#upload-status { display:block; color:#46516a; }
+
+#md-picker, #upload-status[hidden] { display:none; }

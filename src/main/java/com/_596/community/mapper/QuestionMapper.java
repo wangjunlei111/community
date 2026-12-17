@@ -18,9 +18,9 @@ import java.util.List;
 public interface QuestionMapper extends PostAttachmentMapper {
     @Select(value = """
             SELECT ID FROM FINAL TABLE (
-            INSERT INTO QUESTION (TITLE, DESCRIPTION, TAG, CREATOR, GMT_CREATE, SUBMISSION_ID, IMAGE_TYPE, IMAGE_CONTENT, MARKDOWN)
+            INSERT INTO QUESTION (TITLE, DESCRIPTION, TAG, CREATOR, GMT_CREATE, SUBMISSION_ID, IMAGE_TYPE, IMAGE_KEY, MARKDOWN)
             SELECT #{title}, #{description}, #{tag}, ID, #{createdAt}, #{submissionId},
-                   #{imageType,jdbcType=VARCHAR}, #{imageContent,jdbcType=BLOB}, #{markdown}
+                   #{imageType,jdbcType=VARCHAR}, #{imageKey,jdbcType=VARCHAR}, #{markdown}
             FROM "user"
             WHERE ACCOUNT_ID = #{accountId}
             ORDER BY ID
@@ -29,7 +29,7 @@ public interface QuestionMapper extends PostAttachmentMapper {
     Long insert(@Param("title") String title, @Param("description") String description,
                @Param("tag") String tag, @Param("accountId") String accountId,
                @Param("createdAt") long createdAt, @Param("submissionId") String submissionId,
-               @Param("imageType") String imageType, @Param("imageContent") byte[] imageContent,
+               @Param("imageType") String imageType, @Param("imageKey") String imageKey,
                @Param("markdown") boolean markdown);
 
     String LIKES = "(SELECT COUNT(*) FROM POST_ACTION a WHERE a.POST_ID=q.ID AND a.KIND='like')";
@@ -50,6 +50,7 @@ public interface QuestionMapper extends PostAttachmentMapper {
             JOIN "user" u ON u.ID = q.CREATOR
             """;
 
+    String MATCH = "(LOCATE(#{term}, LOWER(q.TITLE))>0 OR LOCATE(#{term}, LOWER(q.DESCRIPTION))>0)";
     String POST_FILTER = """
             WHERE NOT q.DELETED
             <foreach collection="filter.tags" item="tag">
@@ -59,10 +60,9 @@ public interface QuestionMapper extends PostAttachmentMapper {
             <if test="filter.board != null">
                 AND EXISTS(SELECT 1 FROM POST_TAG b WHERE b.POST_ID=q.ID AND b.TAG_ID=#{filter.board})
             </if>
-            <if test="filter.keyword != ''">
-                AND (LOCATE(LOWER(#{filter.keyword}),LOWER(q.TITLE))>0
-                  OR LOCATE(LOWER(#{filter.keyword}),LOWER(q.DESCRIPTION))>0)
-            </if>
+            <foreach collection="filter.terms" item="term" open="AND (" separator=" OR " close=")">
+            """ + MATCH + """
+            </foreach>
             <if test="filter.sort == 'featured'">AND q.FEATURED</if>
             <if test="filter.since != 0">AND q.GMT_CREATE >= #{filter.since}</if>
             <choose>
@@ -76,6 +76,13 @@ public interface QuestionMapper extends PostAttachmentMapper {
 
     @Select("<script>" + POST_QUERY + POST_FILTER + """
             ORDER BY
+            <if test="filter.terms.size > 1">
+                <foreach collection="filter.terms" item="term" separator=" + " open="(" close=") DESC,">
+                    CASE WHEN
+            """ + " " + MATCH + """
+                    THEN 1 ELSE 0 END
+                </foreach>
+            </if>
             <if test="filter.account == null and filter.since == 0">q.PINNED DESC,</if>
             <if test="filter.sort == 'hot'">
             """ + SCORE + """
@@ -104,7 +111,7 @@ public interface QuestionMapper extends PostAttachmentMapper {
             UPDATE QUESTION
             SET MARKDOWN = #{markdown}, TITLE = #{title}, DESCRIPTION = #{description}, TAG = #{tag}, EDITED_AT = #{editedAt}
             <if test="changeImage">
-                , IMAGE_TYPE = #{imageType,jdbcType=VARCHAR}, IMAGE_CONTENT = #{imageContent,jdbcType=BLOB}
+                , IMAGE_TYPE = #{imageType,jdbcType=VARCHAR}, IMAGE_CONTENT = NULL, IMAGE_KEY = #{imageKey,jdbcType=VARCHAR}
             </if>
             WHERE ID = #{id} AND NOT DELETED AND CREATOR IN (SELECT ID FROM "user" WHERE ACCOUNT_ID = #{accountId})
             </script>
@@ -112,16 +119,16 @@ public interface QuestionMapper extends PostAttachmentMapper {
     int updateOwned(@Param("id") long id, @Param("accountId") String accountId,
                     @Param("title") String title, @Param("description") String description, @Param("tag") String tag,
                     @Param("editedAt") long editedAt, @Param("changeImage") boolean changeImage,
-                    @Param("imageType") String imageType, @Param("imageContent") byte[] imageContent,
+                    @Param("imageType") String imageType, @Param("imageKey") String imageKey,
                @Param("markdown") boolean markdown);
 
     @Select("SELECT EXISTS(SELECT 1 FROM QUESTION WHERE ID=#{id} AND NOT DELETED)")
     boolean visible(long id);
 
     @Insert("""
-            INSERT INTO POST_IMAGE(POST_ID,SLOT,MIME,CONTENT) VALUES(#{post},#{slot},#{image.contentType},#{image.content})
+            INSERT INTO POST_IMAGE(POST_ID,SLOT,MIME,IMAGE_KEY) VALUES(#{post},#{slot},#{mime},#{key})
             """)
-    void addImage(long post, int slot, PostImage image);
+    void addImage(long post, int slot, String mime, String key);
 
     @Delete("DELETE FROM POST_IMAGE WHERE POST_ID=#{post}")
     void clearImages(long post);

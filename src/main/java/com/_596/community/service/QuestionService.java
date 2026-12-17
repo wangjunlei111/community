@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.UUID;
 
 @Service
+@lombok.extern.slf4j.Slf4j
 @RequiredArgsConstructor
 public class QuestionService {
     private static final int PAGE_SIZE = 10;
@@ -27,6 +28,10 @@ public class QuestionService {
     private final TagService tags;
     private final DraftMapper drafts;
     private final TeamMapper teams;
+    private final com._596.community.storage.MediaStore storage;
+    private final GalleryService gallery;
+    private final InlineImageService inline;
+    private final InteractionService interactions;
 
     public QuestionFeedItem requireOwnedPost(long id, long accountId) {
         var post = questionMapper.findPost(id);
@@ -65,12 +70,17 @@ public class QuestionService {
         String normalized = tags.normalize(fields.tag());
         Long id = questionMapper.insert(fields.title(), fields.description(), normalized, Long.toString(accountId),
                 System.currentTimeMillis(), submissionId.toString(),
-                image == null ? null : image.contentType(), image == null ? null : image.content(), fields.markdown());
-        if (id == null) return false;
+                image == null ? null : image.contentType(), image == null ? null : storage.save(image), fields.markdown());
+        if (id == null) {
+            org.springframework.transaction.interceptor.TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            return false;
+        }
         tags.link(id, normalized);
+        inline.bind(id, fields.description(), fields.markdown());
         saveExtras(id, images);
         if (team != null) teams.create(id, team);
         drafts.published(id, submissionId);
+        log.info("post.create post={} images={}", id, images.size());
         return true;
     }
 
@@ -80,21 +90,31 @@ public class QuestionService {
     }
 
     private void saveExtras(long id, List<PostImage> images) {
-        for (int i = 1; i < images.size(); i++) questionMapper.addImage(id, i + 1, images.get(i));
+        for (int i = 1; i < images.size(); i++) {
+            var image = images.get(i);
+            questionMapper.addImage(id, i + 1, image.contentType(), storage.save(image));
+        }
     }
 
     @Transactional
     public void updateBundle(long id, long accountId, PostFields fields, boolean removeImage, List<PostImage> images) {
         PostImage replacement = images.isEmpty() ? null : images.getFirst();
         String normalized = tags.normalize(fields.tag());
+        if (removeImage || replacement != null) {
+            requireOwnedPost(id, accountId);
+            interactions.lock(id);
+            gallery.replacing(id);
+        }
         int updated = questionMapper.updateOwned(id, Long.toString(accountId), fields.title(),
                 fields.description(), normalized, System.currentTimeMillis(), removeImage || replacement != null,
                 replacement == null ? null : replacement.contentType(),
-                replacement == null ? null : replacement.content(), fields.markdown());
+                replacement == null ? null : storage.save(replacement), fields.markdown());
         if (updated != 1) {
             throw new PageException(ErrorCode.NO_PERMISSION);
         }
         tags.replace(id, normalized);
+        inline.bind(id, fields.description(), fields.markdown());
+        log.info("post.edit post={}", id);
         if (removeImage || replacement != null) {
             questionMapper.clearImages(id);
             saveExtras(id, images);
@@ -107,7 +127,7 @@ public class QuestionService {
 
     public QuestionPage search(String tag, String keyword, Long board, String sort, long page) {
         var selected = TagService.split(tag);
-        if (selected.size() > 5 || tag.length() > 100 || keyword.length() > 100
+        if (selected.size() > 5 || tag.length() > 100 || keyword.length() > 100 || FeedFilter.terms(keyword).size() > 10
                 || !Set.of("new", "hot", "featured").contains(sort)) throw new PageException(ErrorCode.BAD_REQUEST);
         return listPosts(new FeedFilter(selected, keyword.strip(), board, sort, null, null, 0), page);
     }

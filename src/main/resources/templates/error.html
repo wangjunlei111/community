@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>请求出错 - 596游戏社区</title>
+    <link rel="stylesheet" th:href="@{/css/theme.css}">
     <style>
         body {
             margin: 0;
@@ -49,5 +50,6 @@
     <p id="error-message" th:data-code="${errorCode}" th:text="${errorMessage ?: '暂时无法完成请求，请稍后重试。'}">暂时无法完成请求，请稍后重试。</p>
     <a th:href="@{/}">返回首页</a>
 </main>
+<footer th:replace="~{footer :: footer}"></footer>
 </body>
 </html>

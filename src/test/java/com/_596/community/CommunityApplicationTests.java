@@ -51,6 +51,23 @@ class CommunityApplicationTests {
         assertThrows(PageException.class, () -> images.find(id));
     }
 
+    @Autowired com._596.community.service.GalleryService gallery;
+
+    @Test
+    void migrateLegacyPictures() {
+        seedPosts();
+        db.update("UPDATE QUESTION SET IMAGE_TYPE='image/png',IMAGE_CONTENT=? WHERE ID=1", new byte[]{1,2});
+        db.update("INSERT INTO POST_IMAGE(POST_ID,SLOT,MIME,CONTENT) VALUES(1,2,'image/png',?)", new byte[]{3,4});
+        assertArrayEquals(new byte[]{1,2},images.find(1).content());
+        assertEquals(java.util.List.of(1L),gallery.pending(0));
+        gallery.migrate(1);
+        gallery.migrate(1);
+        assertTrue(gallery.pending(0).isEmpty());
+        assertArrayEquals(new byte[]{1,2},images.find(1).content());
+        assertArrayEquals(new byte[]{3,4},images.find(1,2).content());
+        assertEquals(0,db.queryForObject("SELECT COUNT(IMAGE_CONTENT) FROM QUESTION",Integer.class));
+    }
+
     private void seedPosts() {
         db.update("INSERT INTO \"user\" (ID, ACCOUNT_ID) VALUES (1,'101'), (2,'202')");
         for (int i = 1; i <= 12; i++) {

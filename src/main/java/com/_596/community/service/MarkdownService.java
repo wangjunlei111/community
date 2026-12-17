@@ -15,6 +15,7 @@ public class MarkdownService {
     private final Safelist allowed = new Safelist()
             .addTags("p", "br", "hr", "strong", "em", "blockquote", "pre", "code", "ul", "ol", "li",
                     "h1", "h2", "h3", "h4", "h5", "h6", "table", "thead", "tbody", "tr", "th", "td", "a")
+            .addAttributes("img", "src", "alt", "title")
             .addAttributes("a", "href", "title")
             .addProtocols("a", "href", "http", "https")
             .addEnforcedAttribute("a", "rel", "nofollow noopener noreferrer");
@@ -25,17 +26,30 @@ public class MarkdownService {
         renderer = HtmlRenderer.builder().extensions(extensions).escapeHtml(true).sanitizeUrls(true).build();
     }
 
-    // 预览与详情页仅输出经过同一白名单的 HTML，图片沿用站内上传。
-    public String html(String source) {
-        String rendered = renderer.render(parser.parse(source));
-        return Jsoup.clean(rendered, "", allowed, new org.jsoup.nodes.Document.OutputSettings().prettyPrint(false));
+    // 仅放行站内生成的稳定图片地址，拒绝外部跟踪图片和任意协议。
+    private org.jsoup.nodes.Document render(String source) {
+        var raw = Jsoup.parseBodyFragment(renderer.render(parser.parse(source)));
+        var doc = new org.jsoup.safety.Cleaner(allowed).clean(raw);
+        doc.outputSettings().prettyPrint(false);
+        for (var image : doc.select("img")) {
+            if (!image.attr("src").matches("/media/[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}")) image.remove();
+            else image.attr("loading","lazy");
+        }
+        return doc;
+    }
+
+    public String html(String source) { return render(source).body().html(); }
+
+    public List<String> images(String source) {
+        return render(source).select("img").stream().map(img -> img.attr("src").substring(7)).distinct().toList();
     }
 
     public String excerpt(String source, String keyword) {
         String text = Jsoup.parseBodyFragment(html(source)).text();
         if (text.length() <= 260) return text;
-        int match = keyword == null || keyword.isEmpty() ? -1 :
-                text.toLowerCase(java.util.Locale.ROOT).indexOf(keyword.toLowerCase(java.util.Locale.ROOT));
+        String lower = text.toLowerCase(java.util.Locale.ROOT);
+        int match = com._596.community.dto.FeedFilter.terms(keyword).stream()
+                .mapToInt(lower::indexOf).filter(pos -> pos >= 0).min().orElse(-1);
         int start = Math.max(0, Math.min(match - 70, text.length() - 258));
         if (Character.isLowSurrogate(text.charAt(start))) start--;
         int end = Math.min(text.length(), start + 258);

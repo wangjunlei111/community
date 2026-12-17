@@ -39,6 +39,7 @@ import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
 @Controller
+@lombok.extern.slf4j.Slf4j
 @RequiredArgsConstructor
 public class PublishController {
     private static final String IMAGE_ERROR = "最多 9 张 JPG 或 PNG 图片，每张最大 5 MB，宽高最多 4096 像素。";
@@ -46,6 +47,7 @@ public class PublishController {
     private final DraftMapper drafts;
     private final TagService tags;
     private final PostImageService images;
+    private final com._596.community.service.InlineImageService inline;
     private final MarkdownService renderer;
 
     @RequireLogin
@@ -114,7 +116,7 @@ public class PublishController {
         // Keep the same submission ID when returning the form after validation fails.
         model.addAttribute("submissionId", submissionId);
         var fields = PostFields.from(title, description, tag, markdown);
-        if (!prepareForm(model, fields)) {
+        if (!prepareForm(model, fields, user.getId())) {
             return "publish";
         }
 
@@ -129,6 +131,7 @@ public class PublishController {
         try {
             postImage = images.readAll(image);
         } catch (IOException | IllegalArgumentException ex) {
+            log.warn("gallery.invalid actor={}", user.getId());
             model.addAttribute("error", IMAGE_ERROR);
             return "publish";
         }
@@ -177,7 +180,7 @@ public class PublishController {
 
         editContext(model, post, removeImage);
         var fields = PostFields.from(title, description, tag, markdown);
-        if (!prepareForm(model, fields)) {
+        if (!prepareForm(model, fields, user.getId())) {
             return "publish";
         }
         if (removeImage && image != null && image.stream().anyMatch(file -> !file.isEmpty())) {
@@ -189,6 +192,7 @@ public class PublishController {
         try {
             replacement = images.readAll(image);
         } catch (IOException | IllegalArgumentException ex) {
+            log.warn("gallery.invalid actor={}", user.getId());
             model.addAttribute("error", IMAGE_ERROR);
             return "publish";
         }
@@ -202,7 +206,7 @@ public class PublishController {
         model.addAttribute("removeImage", removeImage);
     }
 
-    private boolean prepareForm(Model model, PostFields fields) {
+    private boolean prepareForm(Model model, PostFields fields, long account) {
         fillForm(model, fields);
         model.addAttribute("tagGroups", tags.groups());
         try {
@@ -214,6 +218,10 @@ public class PublishController {
         if (fields.title().isEmpty() || fields.title().length() > 100 || fields.description().isBlank()
                 || fields.description().length() > 10000 || fields.tag().length() > 100) {
             model.addAttribute("error", "请输入帖子标题和内容，标题及标签最多 100 字，内容最多 10000 字。");
+            return false;
+        }
+        if (fields.markdown() && !inline.valid(account, fields.description())) {
+            model.addAttribute("error", "正文最多插入 9 张本人上传的图片，请检查图片链接。");
             return false;
         }
         return true;
@@ -228,10 +236,6 @@ public class PublishController {
 
     @GetMapping("/posts/{id}/image")
     public ResponseEntity<byte[]> image(@PathVariable long id, @RequestParam(defaultValue = "1") int slot) {
-        PostImage image = images.find(id, slot);
-        return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(image.contentType()))
-                .header("X-Content-Type-Options", "nosniff")
-                .body(image.content());
+        return images.serve(id, slot);
     }
 }

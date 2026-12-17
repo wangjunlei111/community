@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org"><body>
+<footer class="site-footer" th:fragment="footer">
+    <span th:text="|© ${#dates.year(#dates.createNow())} 596 游戏社区|"></span>
+    <a th:href="@{/}">社区首页</a>
+    <a href="https://github.com/wangjunlei111/community">GitHub</a>
+    <a href="https://github.com/wangjunlei111/community/issues">意见反馈</a>
+</footer>
+</body></html>

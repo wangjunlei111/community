@@ -88,3 +88,29 @@
         grid-row: auto;
     }
 }
+
+.inbox .notice-state {
+    display: inline-block;
+    margin-right: 8px;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    background: #edf0f5;
+    color: #52617a;
+}
+
+.inbox .notice.is-unread {
+    border-left: 4px solid #3157bd;
+    background: #f6f9ff;
+}
+
+.inbox .is-unread .notice-state {
+    background: #3157bd;
+    color: white;
+}
+
+.inbox .notice.is-read,
+.inbox .is-read .feed-body {
+    color: #59687e;
+}

@@ -47,5 +47,6 @@
     <nav th:replace="~{pagination :: links(@{/admin(tab=${tab},q=${query})} + '&amp;page=', '管理分页',
         ${total}, ${pages.currentPage}, ${pages.totalPages}, ${pages.numbers}, '', '项')}"></nav>
 </main>
+<footer th:replace="~{footer :: footer}"></footer>
 </body>
 </html>

@@ -2,7 +2,10 @@
 (() => {
     const term = document.querySelector('[data-keyword]')?.dataset.keyword;
     if (!term) return;
-    const pattern = new RegExp(Array.from(term, ch => '\\u{' + ch.codePointAt(0).toString(16) + '}').join(''), 'giu');
+    const words = term.trim().split(/\s+/u).filter(Boolean).sort((a,b) => b.length - a.length);
+    if (!words.length) return;
+    const pattern = new RegExp(words.map(word => Array.from(word,
+        ch => '\\u{' + ch.codePointAt(0).toString(16) + '}').join('')).join('|'), 'giu');
     document.querySelectorAll('.feed-card h3 a, .feed-card .feed-body, .feed-details summary').forEach(el => {
         const text = el.textContent;
         const result = document.createDocumentFragment();

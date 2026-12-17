@@ -10,7 +10,7 @@
 
 | 地址参数 | 例子 | 在列表里的作用 |
 | --- | --- | --- |
-| q | 攻略 | 在标题或正文原文中包含这个词，忽略大小写，最多 100 字 |
+| q | 攻略 | 标题或正文命中任一词，忽略大小写，最多 100 字、10 个不同词 |
 | tag | PC,联机 | 两个标签必须同时具备，最多选五个 |
 | board | 1 | 只读这个分区关联的帖子，编号取自数据库 |
 | sort | new / hot / featured | 最新、热门或只看精华 |
@@ -20,11 +20,11 @@
 
 ~~~sql
 WHERE NOT q.DELETED
-  AND (LOCATE(LOWER(#{filter.keyword}), LOWER(q.TITLE)) > 0
-    OR LOCATE(LOWER(#{filter.keyword}), LOWER(q.DESCRIPTION)) > 0)
+  AND (LOCATE(#{term}, LOWER(q.TITLE)) > 0
+    OR LOCATE(#{term}, LOWER(q.DESCRIPTION)) > 0)
 ~~~
 
-这个片段只在关键词非空时加入。括号保证「标题或正文」这个条件整体参与 AND。去掉括号会让一部分正文命中的帖子绕过其他条件。使用绑定参数和 LOCATE 后，输入 `50%` 就匹配字面量 50%，百分号和下划线不会充当通配符。
+上面是单词查询的简化形式。多个词用 OR 连接，先按命中的不同词数降序，再按下表的规则排序。详见[分词与排序示例](14-media-search-logs.md)。括号保证「标题或正文」这个条件整体参与 AND。去掉括号会让一部分正文命中的帖子绕过其他条件。使用绑定参数和 LOCATE 后，输入 `50%` 就匹配字面量 50%，百分号和下划线不会充当通配符。
 
 搜索范围是标题与正文的原文，包括 Markdown 语法。它适合目前的数据量，没有中文分词和相关性检索。内容量上升后，可先对实际查询执行 EXPLAIN，观察扫描行数再决定是否引入全文索引。
 
@@ -102,14 +102,14 @@ WHERE NOT q.DELETED
 | 路由 | 条件 |
 | --- | --- |
 | /profile/questions | 帖子作者是我 |
-| /profile/replies | 我的帖子下其他人的有效评论 |
+| /profile/replies | 发给我的回复、点赞、关注动态和组队消息 |
 | /profile/comments | 我发表的有效评论和回复，包括在别人帖子下写的 |
 | /profile/favorites | 存在当前用户的 favorite 关系 |
 | /profile/following | 存在当前用户的 follow 关系，另附分区入口 |
 | /profile/drafts | 当前用户的未发布草稿 |
 | /profile/details | 社区名称、头像、简介与资料编辑 |
 
-[ProfileController](../src/main/java/com/_596/community/controller/ProfileController.java) 根据 action 选择查询。帖子、草稿每页 10 条，两种评论列表每页 20 条。切换栏目不会继承其他栏目页码。点击评论标题沿用两级分页定位。
+[ProfileController](../src/main/java/com/_596/community/controller/ProfileController.java) 根据 action 选择查询。我的消息由 NotificationController 处理。帖子、草稿和消息每页 10 条，我的评论每页 20 条。切换栏目不会继承其他栏目页码。点击评论标题沿用两级分页定位。
 
 **自查**　用 A 发布、B 收藏、C 回复，分别打开三个账号的个人中心。若 B 的收藏出现在 A 的页面，优先检查过滤的是帖子作者还是 POST_ACTION.USER_ID。若总页数不正确，检查 countPosts 和 findRecent 是否拿到同一个过滤对象。
 

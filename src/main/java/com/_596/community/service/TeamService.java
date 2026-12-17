@@ -12,6 +12,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 
 @Service
+@lombok.extern.slf4j.Slf4j
 @RequiredArgsConstructor
 public class TeamService {
     private final InteractionService interactions;
@@ -48,7 +49,10 @@ public class TeamService {
         int owner = interactions.lock(post);
         if (owner == user) throw new PageException(ErrorCode.FORBIDDEN);
         if (!require(post).open()) throw new PageException(ErrorCode.TEAM_CLOSED);
-        if (teams.apply(post, user) == 1) notices.event(post, owner, user, "apply");
+        if (teams.apply(post, user) == 1) {
+            notices.event(post, owner, user, "apply");
+            log.info("team.apply post={} actor={}", post, user);
+        }
     }
 
     @Transactional
@@ -60,6 +64,7 @@ public class TeamService {
         if (teams.decide(post, applicant, status) != 1) throw new PageException(ErrorCode.REQUEST_FAILED);
         if (accept && teams.joinTeam(post) != 1) throw new PageException(ErrorCode.TEAM_CLOSED);
         notices.event(post, applicant, owner, status);
+        log.info("team.review post={} applicant={} result={} members={}", post, applicant, status, team.members() + (accept ? 1 : 0));
     }
 
     @Transactional

@@ -6,6 +6,7 @@ import com._596.community.exception.ErrorCode;
 import com._596.community.exception.PageException;
 import com._596.community.interceptor.RequireLogin;
 import com._596.community.mapper.NotificationMapper;
+import com._596.community.service.QuestionService;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
@@ -15,13 +16,14 @@ import java.util.Set;
 
 @Controller
 @RequireLogin
-@RequestMapping("/notifications")
 @RequiredArgsConstructor
 public class NotificationController {
     private static final int SIZE = 10;
     private final NotificationMapper notices;
 
-    @GetMapping
+    private final QuestionService questionService;
+
+    @GetMapping({"/notifications", "/profile/replies"})
     public String inbox(@SessionAttribute("user") GithubUser user, HttpSession session, Model model,
                         @RequestParam(defaultValue = "all") String kind,
                         @RequestParam(defaultValue = "1") long page) {
@@ -29,6 +31,9 @@ public class NotificationController {
         String account = user.getId().toString();
         long total = notices.count(account, kind);
         var pages = PageWindow.of(total, SIZE, page);
+        model.addAttribute("section", "replies");
+        model.addAttribute("postCount", questionService.countOwnPosts(user.getId()));
+        model.addAttribute("unreadCount", notices.unread(account));
         model.addAttribute("kind", kind);
         model.addAttribute("total", total);
         model.addAttribute("pages", pages);
@@ -37,13 +42,13 @@ public class NotificationController {
         return "notifications";
     }
 
-    @GetMapping("/unread")
+    @GetMapping("/notifications/unread")
     @ResponseBody
     public long unread(@SessionAttribute("user") GithubUser user) {
         return notices.unread(user.getId().toString());
     }
 
-    @PostMapping("/{id}/open")
+    @PostMapping("/notifications/{id}/open")
     public String open(@PathVariable long id, @SessionAttribute("user") GithubUser user,
                        @RequestParam String token, HttpSession session) {
         verify(session, token);
@@ -55,7 +60,7 @@ public class NotificationController {
         return "redirect:/posts/" + item.postId() + "/comments/" + item.commentId();
     }
 
-    @PostMapping("/read-all")
+    @PostMapping("/notifications/read-all")
     public String readAll(@SessionAttribute("user") GithubUser user, @RequestParam String token, HttpSession session) {
         verify(session, token);
         notices.readAll(user.getId().toString());

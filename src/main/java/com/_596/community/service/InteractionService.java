@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Set;
 
 @Service
+@lombok.extern.slf4j.Slf4j
 @RequiredArgsConstructor
 public class InteractionService {
     private final InteractionMapper actions;
@@ -27,6 +28,7 @@ public class InteractionService {
         if (lock(post) != viewer.id()) viewer.requireAdmin();
         actions.delete(post);
         notices.removePost(post);
+        log.info("post.delete post={} actor={}", post, viewer.id());
     }
 
     @Transactional

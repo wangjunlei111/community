@@ -77,6 +77,7 @@ V14 至 V16 的示例与验证见[第十章](10-community.md)。
 | V17 | POST_ACTION、GAME_BOARD、BOARD_FOLLOW、POST_IMAGE、DRAFT 与账号、帖子、评论字段 | [发现与互动](11-discovery.md) |
 | V18 | NOTIFICATION、TEAM、TEAM_APPLICATION | [组队与消息](12-publishing-teams.md) |
 | V19 | CONTENT_REPORT | [举报与管理](13-moderation.md) |
+| V20 | IMAGE_KEY、INLINE_IMAGE 与 INLINE_USAGE | [图片存储与权限](14-media-search-logs.md) |
 
 ### 升级已有讨论
 

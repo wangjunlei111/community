@@ -97,6 +97,7 @@ public class AuthorizeController {
             FormToken.clear(session);
             request.changeSessionId();
             session.setAttribute("user", user);
+            log.info("login.success user={}", member.id());
             if (state.startsWith("popup-")) {
                 return "redirect:/login/complete";
             }
@@ -104,7 +105,7 @@ public class AuthorizeController {
             log.warn("Could not save GitHub user ({}).", ex.getClass().getSimpleName());
             redirectAttributes.addFlashAttribute("loginError", "用户信息保存失败，请重试。");
         } catch (IOException ex) {
-            log.warn("GitHub OAuth callback failed ({}): {}", ex.getClass().getSimpleName(), ex.getMessage());
+            log.warn("GitHub OAuth callback failed ({})", ex.getClass().getSimpleName());
             redirectAttributes.addFlashAttribute("loginError", "GitHub 登录失败，请重试。");
         }
         return "redirect:/";

@@ -22,19 +22,25 @@ public class PostImageService {
     private static final long MAX_IMAGE_BYTES = 5 * 1024 * 1024;
     private static final int MAX_IMAGE_DIMENSION = 4096;
 
-    public PostImage find(long id) {
-        if (!questionMapper.visible(id)) throw new PageException(ErrorCode.IMAGE_NOT_FOUND);
-        PostImage image = questionMapper.findImage(id);
-        if (image == null) {
-            throw new PageException(ErrorCode.IMAGE_NOT_FOUND);
-        }
-        return image;
-    }
+    private final GalleryService gallery;
+    private final com._596.community.storage.MediaStore storage;
+
+    public PostImage find(long id) { return find(id, 1); }
 
     public PostImage find(long id, int slot) {
-        if (slot == 1) return find(id);
-        var image = questionMapper.extraImage(id, slot);
-        if (image == null) throw new PageException(ErrorCode.IMAGE_NOT_FOUND);
+        var pic = gallery.find(id,slot);
+        if (pic.key()!=null) return new PostImage(pic.mime(),storage.read(pic.key()));
+        return legacy(id,slot);
+    }
+
+    public org.springframework.http.ResponseEntity<byte[]> serve(long id, int slot) {
+        var pic = gallery.find(id,slot);
+        return pic.key()==null ? storage.response(legacy(id,slot)) : storage.serve(pic.key(),pic.mime());
+    }
+
+    private PostImage legacy(long id, int slot) {
+        var image = slot==1 ? questionMapper.findImage(id) : questionMapper.extraImage(id,slot);
+        if (image == null || image.content() == null) throw new PageException(ErrorCode.IMAGE_NOT_FOUND);
         return image;
     }
 

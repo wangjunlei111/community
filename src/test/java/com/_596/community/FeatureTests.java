@@ -149,6 +149,47 @@ class FeatureTests {
         assertTrue(get("/?sort=hot").indexOf("Team 0") < get("/?sort=hot").indexOf("Team 10"));
     }
 
+    @Test
+    void searchAndInlineImageLifecycle() throws Exception {
+        login(711);
+        String form = get("/publish");
+        assertTrue(form.contains("site-footer"));
+        String boundary = "testUpload";
+        byte[] png = java.util.Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
+        var upload = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/publish/images"))
+                .header("Content-Type","multipart/form-data; boundary=" + boundary)
+                .header("Accept","application/json")
+                .POST(HttpRequest.BodyPublishers.concat(
+                    HttpRequest.BodyPublishers.ofString("--testUpload\r\nContent-Disposition: form-data; name=\"token\"\r\n\r\n"
+                        + field("token",form) + "\r\n--testUpload\r\nContent-Disposition: form-data; name=\"file\"; filename=\"img.png\"\r\nContent-Type: image/png\r\n\r\n"),
+                    HttpRequest.BodyPublishers.ofByteArray(png),
+                    HttpRequest.BodyPublishers.ofString("\r\n--testUpload--\r\n"))).build();
+        var response = client.send(upload, HttpResponse.BodyHandlers.ofString());
+        assertEquals(200,response.statusCode(),response.body());
+        assertTrue(response.headers().firstValue("X-Trace-Id").isPresent());
+        String url = extract("(/media/[a-f0-9-]+)",response.body());
+        assertEquals(200,http(url,null).statusCode());
+        var guest = HttpClient.newHttpClient();
+        var read = HttpRequest.newBuilder(URI.create("http://localhost:" + port + url)).build();
+        assertEquals(404,guest.send(read,HttpResponse.BodyHandlers.discarding()).statusCode());
+        var fields = com._596.community.service.QuestionService.PostFields.from("game","alpha ![demo](" + url +
+                ") ![remote](https://evil.invalid/x)", "PC",true);
+        assertThrows(com._596.community.exception.PageException.class, () -> posts.publish(fields,722,UUID.randomUUID(),null));
+        assertTrue(posts.publish(fields,711,UUID.randomUUID(),null));
+        db.update("UPDATE QUESTION SET GMT_CREATE=9999999999999 WHERE ID=42");
+        var result = posts.search("", "GAME alpha game", null, "new",1);
+        assertEquals(2,result.totalPosts());
+        long id = result.questions().getFirst().id();
+        assertNotEquals(42L,id);
+        var html = get("/posts/" + id);
+        assertTrue(html.contains("src=\"" + url + "\""),html);
+        assertFalse(html.contains("evil.invalid"));
+        assertArrayEquals(png,guest.send(read,HttpResponse.BodyHandlers.ofByteArray()).body());
+        posts.update(id,711,new com._596.community.service.QuestionService.PostFields("title","text","PC"),false,null);
+        assertEquals(404,guest.send(read,HttpResponse.BodyHandlers.discarding()).statusCode());
+    }
+
     private String login(long account) throws Exception {
         String auth = http("/login/github", null).headers().firstValue("Location").orElseThrow();
         var user = new GithubUser();

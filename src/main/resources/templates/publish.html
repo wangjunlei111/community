@@ -151,10 +151,13 @@
                     <button type="button" data-prefix="&gt; ">引用</button>
                     <button type="button" data-prefix="&#96;" data-suffix="&#96;">代码</button>
                     <button type="button" data-prefix="[" data-suffix="](https://)">链接</button>
+                    <button type="button" id="md-image" th:data-url="@{/publish/images}">插入图片</button>
+                    <input hidden type="file" id="md-picker" accept="image/jpeg,image/png" multiple>
                     <button type="button" id="md-toggle" aria-pressed="false">实时预览</button>
                 </div>
                 <textarea class="form-control" id="description" name="description" rows="8" maxlength="10000"
                           aria-describedby="description-help" th:text="${description}" required></textarea>
+                <small id="upload-status" role="status">可粘贴或拖入图片，正文最多 9 张，每张不超过 5 MB。</small>
                 <div id="md-preview" class="markdown-body" th:data-url="@{/publish/preview}" hidden></div>
                 <p class="help-block" id="description-help">分享游戏体验、攻略或你想和大家讨论的内容。</p>
             </div>
@@ -198,7 +201,7 @@
                     <label>开始时间（服务器当地时间）<input type="datetime-local" name="startsAt" class="form-control" th:value="${recruitment?.startsAt}"></label>
                     <label>段位要求<input name="rank" maxlength="60" placeholder="不限" class="form-control" th:value="${recruitment?.rank}"></label>
                 </div>
-                <p class="help-block">草稿保存标题、正文、格式和标签。图片与组队信息需在发布时填写。</p>
+                <p class="help-block">草稿保存标题、正文、格式和标签。正文插图随草稿保存，底部配图和组队信息需在发布时填写。</p>
             </th:block>
             <div class="publish-actions">
                 <button class="btn btn-default" type="submit" formnovalidate th:if="${editingPost == null}"
@@ -211,5 +214,6 @@
         </form>
     </section>
 </main>
+<footer th:replace="~{footer :: footer}"></footer>
 </body>
 </html>

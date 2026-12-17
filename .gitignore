@@ -33,3 +33,6 @@ build/
 .vscode/
 
 /github-local.properties
+
+/logs/
+/data/media/

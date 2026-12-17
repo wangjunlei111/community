@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.UUID;
 
 @Service
+@lombok.extern.slf4j.Slf4j
 @RequiredArgsConstructor
 public class PostCommentService {
     private static final int RECEIVED_PAGE_SIZE = 20;
@@ -126,6 +127,7 @@ public class PostCommentService {
         mapper.clearLikes(commentId);
         notices.remove(commentId);
         mapper.decrementPostCount(postId);
+        log.info("comment.delete post={} comment={}", postId, commentId);
     }
 
     @Transactional
@@ -135,6 +137,7 @@ public class PostCommentService {
         String trimmed = body.strip();
         if (trimmed.isEmpty() || trimmed.length() > 2000) throw new PageException(ErrorCode.COMMENT_INVALID);
         mapper.edit(id, trimmed, System.currentTimeMillis());
+        log.info("comment.edit post={} comment={} actor={}", post,id,user);
     }
 
     public ReceivedPage mine(long accountId, long page) {
@@ -185,6 +188,7 @@ public class PostCommentService {
         mapper.incrementPostCount(postId);
         notices.reply(id);
         notices.followers(id);
+        log.info("comment.add post={} comment={}", postId, id);
         return id;
     }
 

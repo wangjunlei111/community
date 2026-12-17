@@ -3,6 +3,7 @@ package com._596.community.controller;
 import com._596.community.dto.GithubUser;
 import com._596.community.dto.PageWindow;
 import com._596.community.mapper.DraftMapper;
+import com._596.community.mapper.NotificationMapper;
 import com._596.community.mapper.InteractionMapper;
 import com._596.community.service.AccessService.Viewer;
 import org.springframework.web.bind.annotation.RequestAttribute;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.SessionAttribute;
 public class ProfileController {
     private final QuestionService questionService;
     private final DraftMapper drafts;
+    private final NotificationMapper notices;
     private final InteractionMapper actions;
     private final PostCommentService commentService;
 
@@ -40,7 +42,6 @@ public class ProfileController {
                           Model model) {
         // 仅使用当前会话中的 GitHub 账号查询个人数据。
         Long postCount = null;
-        Long replyCount = null;
         String title;
         switch (action) {
             case "questions" -> {
@@ -48,12 +49,6 @@ public class ProfileController {
                 model.addAttribute("posts", posts);
                 postCount = posts.totalPosts();
                 title = "我的帖子";
-            }
-            case "replies" -> {
-                var replies = commentService.listReceived(user.getId(), page);
-                model.addAttribute("replies", replies);
-                replyCount = replies.total();
-                title = "回复我的评论";
             }
             case "favorites", "following" -> {
                 boolean favorites = action.equals("favorites");
@@ -80,7 +75,7 @@ public class ProfileController {
 
         model.addAttribute("section", action);
         model.addAttribute("postCount", postCount != null ? postCount : questionService.countOwnPosts(user.getId()));
-        model.addAttribute("replyCount", replyCount != null ? replyCount : commentService.countReceived(user.getId()));
+        model.addAttribute("unreadCount", notices.unread(user.getId().toString()));
         model.addAttribute("profileTitle", title);
         return "profile";
     }
